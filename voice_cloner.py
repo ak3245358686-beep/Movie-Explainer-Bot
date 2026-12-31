@@ -20,11 +20,18 @@ async def generate_voices():
 
     for i, scene in enumerate(scenes):
         output_file = f"audios/part_{i}.mp3"
-        print(f"Generating studio male voice ({selected_lang}) for scene {i+1}/{len(scenes)}...")
-        communicate = edge_tts.Communicate(scene["narration"], voice_name, rate="+5%", volume="+20%")
+        print(f"Generating natural human-paced voice ({selected_lang}) for scene {i+1}/{len(scenes)}...")
+        # মানুষের মতো আস্তে ও আবেগ নিয়ে বুঝিয়ে বলার জন্য rate="-6%" এবং pitch="-2Hz" দেওয়া হলো
+        communicate = edge_tts.Communicate(
+            scene["narration"],
+            voice_name,
+            rate="-6%",
+            pitch="-2Hz",
+            volume="+20%"
+        )
         await communicate.save(output_file)
 
-    print("All studio-quality voice clips generated!")
+    print("All natural human-paced voice clips generated!")
 
 if __name__ == "__main__":
     asyncio.run(generate_voices())
