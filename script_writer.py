@@ -51,10 +51,10 @@ def generate_movie_script():
     ]
     """
 
-    models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash"]
+    models_to_try = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.0-flash"]
     response = None
 
-    for attempt in range(6):
+    for attempt in range(9):
         current_model = models_to_try[attempt % len(models_to_try)]
         try:
             print(f"Generating human-like {selected_lang} script using {current_model} (Attempt {attempt+1})...")
