@@ -42,7 +42,8 @@ def create_beat_intro(total_movie_dur):
         subprocess.run([
             "ffmpeg", "-y", "-ss", str(bt), "-t", "0.9",
             "-i", "movie.mp4", "-vf", vf, "-an",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", p_path
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-r", "30", p_path
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if os.path.exists(p_path):
             intro_parts.append(f"file 'intro_b_{idx}.mp4'")
@@ -52,17 +53,20 @@ def create_beat_intro(total_movie_dur):
 
     subprocess.run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0",
-        "-i", "clips/intro_list.txt", "-c", "copy", "clips/intro_raw.mp4"
+        "-i", "clips/intro_list.txt",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        "clips/intro_raw.mp4"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     subprocess.run([
         "ffmpeg", "-y", "-i", "clips/intro_raw.mp4",
         "-f", "lavfi", "-t", "3.6",
-        "-i", "sine=frequency=55:sample_rate=44100,afade=t=in:ss=0:d=0.15,afade=t=out:st=2.8:d=0.8,volume=0.55",
+        "-i", "sine=frequency=55:sample_rate=44100,afade=t=in:ss=0:d=0.15,afade=t=out:st=2.8:d=0.8,volume=0.45",
         "-map", "0:v:0", "-map", "1:a:0",
-        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest",
-        "clips/channel_intro.mp4"
+        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+        "-shortest", "clips/channel_intro.mp4"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 def build_video():
     with open("script.json", "r", encoding="utf-8") as f:
         scenes = json.load(f)
@@ -86,11 +90,13 @@ def build_video():
         print(f"Rendering Clean Synced 1080p clip {i+1}/{len(scenes)}...")
 
         sub_clips = []
-        rem_dur = audio_dur
+        rem_dur = audio_dur + 0.3
         sub_idx = 0
         curr_sec = base_sec
 
         while rem_dur > 0.2:
+            if curr_sec >= total_movie_dur - 5:
+                curr_sec = max(60.0, total_movie_dur * 0.5)
             chunk = min(4.0, rem_dur)
             sub_filename = f"sub_{i}_{sub_idx}.mp4"
             sub_path = f"clips/{sub_filename}"
@@ -112,7 +118,8 @@ def build_video():
                 "-an",
                 "-c:v", "libx264",
                 "-preset", "veryfast",
-                "-crf", "20",
+                "-crf", "21",
+                "-r", "30",
                 sub_path
             ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -127,13 +134,15 @@ def build_video():
             continue
 
         sub_list_file = f"clips/sublist_{i}.txt"
-        with open(sub_list_file, "w") as sf:
-            sf.write("\n".join(sub_clips))
+        with open(sub_list_file, "w") as f:
+            f.write("\n".join(sub_clips))
 
         merged_video = f"clips/v_{i}.mp4"
         subprocess.run([
             "ffmpeg", "-y", "-f", "concat", "-safe", "0",
-            "-i", sub_list_file, "-c", "copy", merged_video
+            "-i", sub_list_file,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+            merged_video
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         subprocess.run([
@@ -145,6 +154,7 @@ def build_video():
             "-c:v", "copy",
             "-c:a", "aac",
             "-b:a", "192k",
+            "-ar", "44100",
             "-shortest",
             clip_path
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -158,27 +168,11 @@ def build_video():
     print("Merging all clean synced clips...")
     subprocess.run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0",
-        "-i", "clips/concat.txt", "-c", "copy", "temp_merged.mp4"
+        "-i", "clips/concat.txt",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+        "final_movie_explained.mp4"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    print("Adding subtle copyright-free background ambience...")
-    total_dur = get_duration("temp_merged.mp4")
-    if total_dur > 0:
-        subprocess.run([
-            "ffmpeg", "-y",
-            "-i", "temp_merged.mp4",
-            "-f", "lavfi", "-t", str(total_dur),
-            "-i", "anoisesrc=color=pink:amplitude=0.012,lowpass=f=180,aecho=0.8:0.88:60:0.4",
-            "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=2[aout]",
-            "-map", "0:v:0",
-            "-map", "[aout]",
-            "-c:v", "copy",
-            "-c:a", "aac",
-            "-b:a", "192k",
-            "final_movie_explained.mp4"
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    else:
-        os.rename("temp_merged.mp4", "final_movie_explained.mp4")
 
     print("Clean Synced 1080p Video is ready!")
 
