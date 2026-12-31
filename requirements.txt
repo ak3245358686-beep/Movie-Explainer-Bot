@@ -1,0 +1,5 @@
+gdown
+google-genai
+coqui-tts
+pysrt
+scipy
