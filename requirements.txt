@@ -1,5 +1,6 @@
 gdown
 google-genai
 coqui-tts
-pysrt
+openai-whisper
 scipy
+
