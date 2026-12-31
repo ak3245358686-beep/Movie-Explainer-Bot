@@ -1,19 +1,17 @@
 import json
 import os
-from TTS.api import TTS
+import asyncio
+import edge_tts
 
-def clone_voices():
-    os.environ["COQUI_TOS_AGREED"] = "1"
-    tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2")
-
+async def generate_voices():
     selected_lang = os.environ.get("LANGUAGE", "Bangla")
-    
-    # ভাষা অনুযায়ী সঠিক ল্যাঙ্গুয়েজ কোড সেট করা
+
     if selected_lang == "English":
-        lang_code = "en"
+        voice_name = "en-US-AndrewNeural"
+    elif selected_lang == "Hindi":
+        voice_name = "hi-IN-MadhurNeural"
     else:
-        # XTTS-v2 তে বাংলা ও হিন্দি উভয়ের জন্য 'hi' সবচেয়ে ভালো কাজ করে
-        lang_code = "hi"
+        voice_name = "bn-BD-PradeepNeural"
 
     with open("script.json", "r", encoding="utf-8") as f:
         scenes = json.load(f)
@@ -21,16 +19,12 @@ def clone_voices():
     os.makedirs("audios", exist_ok=True)
 
     for i, scene in enumerate(scenes):
-        output_file = f"audios/part_{i}.wav"
-        print(f"Generating your cloned voice ({selected_lang}) for scene {i+1}...")
-        
-        tts.tts_to_file(
-            text=scene["narration"],
-            speaker_wav="my_voice.wav",
-            language=lang_code,
-            file_path=output_file
-        )
-    print("All voice clips generated successfully!")
+        output_file = f"audios/part_{i}.mp3"
+        print(f"Generating studio male voice ({selected_lang}) for scene {i+1}/{len(scenes)}...")
+        communicate = edge_tts.Communicate(scene["narration"], voice_name, rate="+5%", volume="+20%")
+        await communicate.save(output_file)
+
+    print("All studio-quality voice clips generated!")
 
 if __name__ == "__main__":
-    clone_voices()
+    asyncio.run(generate_voices())
