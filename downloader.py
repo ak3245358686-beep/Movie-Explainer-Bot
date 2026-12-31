@@ -5,29 +5,20 @@ import subprocess
 
 def download_folder():
     folder_url = os.environ.get("DRIVE_FOLDER_URL")
-    print("Downloading files from your Google Drive folder...")
+    print("Downloading movie from your Google Drive folder...")
     gdown.download_folder(url=folder_url, output="drive_files", quiet=False, use_cookies=False)
 
     movies = glob.glob("drive_files/*.mp4") + glob.glob("drive_files/*.mkv")
-    voices = glob.glob("drive_files/*.m4a") + glob.glob("drive_files/*.mp3") + glob.glob("drive_files/*.wav")
-
     os.rename(movies[0], "movie.mp4")
 
-    print("Cleaning background noise from your voice...")
-    subprocess.run([
-        "ffmpeg", "-y", "-i", voices[0],
-        "-af", "highpass=f=100,lowpass=f=8000,afftdn=nf=-25",
-        "my_voice.wav"
-    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    print("Extracting fast lightweight audio from movie...")
+    print("Extracting fast audio for Gemini...")
     subprocess.run([
         "ffmpeg", "-y", "-i", "movie.mp4",
         "-vn", "-ar", "16000", "-ac", "1", "-b:a", "24k",
         "movie_audio.mp3"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    print("All files ready in seconds!")
+    print("Movie ready in seconds!")
 
 if __name__ == "__main__":
     download_folder()
