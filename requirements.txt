@@ -1,6 +1,6 @@
 gdown
 google-genai
-coqui-tts
+coqui-tts[codec]
 scipy
 torch
 torchaudio
