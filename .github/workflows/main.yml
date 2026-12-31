@@ -9,6 +9,9 @@ on:
       srt_id:
         description: 'Google Drive Subtitle (.srt) File ID'
         required: true
+      voice_id:
+        description: 'Google Drive Your Voice Sample File ID'
+        required: true
 
 jobs:
   build-video:
@@ -33,6 +36,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MOVIE_ID: ${{ github.event.inputs.movie_id }}
           SRT_ID: ${{ github.event.inputs.srt_id }}
+          VOICE_ID: ${{ github.event.inputs.voice_id }}
         run: |
           python downloader.py
           python script_writer.py
