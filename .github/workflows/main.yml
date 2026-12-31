@@ -2,16 +2,6 @@ name: Auto Movie Explainer
 
 on:
   workflow_dispatch:
-    inputs:
-      movie_id:
-        description: 'Google Drive Movie File ID'
-        required: true
-      srt_id:
-        description: 'Google Drive Subtitle (.srt) File ID'
-        required: true
-      voice_id:
-        description: 'Google Drive Your Voice Sample File ID'
-        required: true
 
 jobs:
   build-video:
@@ -34,9 +24,7 @@ jobs:
       - name: Run Movie Explainer Pipeline
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          MOVIE_ID: ${{ github.event.inputs.movie_id }}
-          SRT_ID: ${{ github.event.inputs.srt_id }}
-          VOICE_ID: ${{ github.event.inputs.voice_id }}
+          DRIVE_FOLDER_URL: ${{ secrets.DRIVE_FOLDER_URL }}
         run: |
           python downloader.py
           python script_writer.py
