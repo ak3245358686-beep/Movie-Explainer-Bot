@@ -1,7 +1,3 @@
 gdown
 google-genai
-coqui-tts[codec]
-scipy
-torch
-torchaudio
-moviepy
+edge-tts
