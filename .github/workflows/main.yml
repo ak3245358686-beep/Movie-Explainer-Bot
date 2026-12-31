@@ -2,6 +2,16 @@ name: Auto Movie Explainer
 
 on:
   workflow_dispatch:
+    inputs:
+      language:
+        description: 'Select Video Language'
+        required: true
+        default: 'Bangla'
+        type: choice
+        options:
+          - Bangla
+          - English
+          - Hindi
 
 jobs:
   build-video:
@@ -25,6 +35,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DRIVE_FOLDER_URL: ${{ secrets.DRIVE_FOLDER_URL }}
+          LANGUAGE: ${{ github.event.inputs.language }}
         run: |
           python downloader.py
           python script_writer.py
