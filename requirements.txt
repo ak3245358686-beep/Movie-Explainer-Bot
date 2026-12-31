@@ -1,6 +1,7 @@
 gdown
 google-genai
 coqui-tts
-openai-whisper
 scipy
-
+torch
+torchaudio
+moviepy
