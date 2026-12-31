@@ -7,11 +7,11 @@ def generate_movie_script():
     client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
     selected_lang = os.environ.get("LANGUAGE", "Bangla")
 
-    print("Creating visual+audio preview for exact frame sync...")
+    print("Creating lightweight visual+audio preview for exact frame sync...")
     subprocess.run([
         "ffmpeg", "-y", "-i", "movie.mp4",
-        "-vf", "scale=480:-2,fps=2",
-        "-c:v", "libx264", "-crf", "32", "-preset", "ultrafast",
+        "-vf", "scale=360:-2,fps=1",
+        "-c:v", "libx264", "-crf", "35", "-preset", "ultrafast",
         "-c:a", "aac", "-b:a", "24k", "-ac", "1",
         "movie_preview.mp4"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -45,11 +45,25 @@ def generate_movie_script():
     ৫. প্রতিটি 'narration' পড়তে ৮ থেকে ১০ সেকেন্ড সময় লাগবে এবং ভাষা হবে একদম প্রাকৃতিক মানুষের মতো।
     """
 
-    print(f"Generating human-like {selected_lang} script...")
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=[video_file, prompt]
-    )
+    # একটি মডেল ব্যস্ত বা বন্ধ থাকলে সাথে সাথে অন্যটি চালু হবে
+    models_to_try = ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
+    response = None
+
+    for attempt in range(6):
+        current_model = models_to_try[attempt % len(models_to_try)]
+        try:
+            print(f"Generating human-like {selected_lang} script using {current_model} (Attempt {attempt+1})...")
+            response = client.models.generate_content(
+                model=current_model,
+                contents=[video_file, prompt]
+            )
+            break
+        except Exception as e:
+            print(f"Model busy/unavailable ({e}), switching model in 10 seconds...")
+            time.sleep(10)
+
+    if response is None:
+        raise RuntimeError("Both Gemini models are temporarily overloaded. Please try again in 2 minutes.")
 
     raw_text = response.text.strip().replace("```json", "").replace("```", "").strip()
     with open("script.json", "w", encoding="utf-8") as f:
