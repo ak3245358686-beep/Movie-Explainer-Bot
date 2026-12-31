@@ -15,29 +15,27 @@ def generate_movie_script():
         audio_file = client.files.get(name=audio_file.name)
 
     if selected_lang == "English":
-        lang_instruction = "তুমি একজন জনপ্রিয় ইংরেজি (English) মুভি এক্সপ্লেইনার ইউটিউবার। পুরো মুভির শুরু থেকে শেষ পর্যন্ত প্রতিটি গুরুত্বপূর্ণ ঘটনা, টুইস্ট এবং ক্লাইম্যাক্স আকর্ষণীয় ও সহজ ইংরেজি (English) ভাষায় বিস্তারিতভাবে সাজিয়ে লেখো। প্রতিটি 'narration' অবশ্যই ইংরেজিতে হবে।"
-        example_text = '[{"start_time": "00:02:15", "narration": "At the very beginning of the story, we see Rahim running desperately through a deep, dark forest as someone is chasing him."}, {"start_time": "00:05:40", "narration": "Suddenly, a mysterious man steps out of the shadows, leaving Rahim completely shocked because everyone thought he died 10 years ago!"}]'
+        intro_line = "Welcome back to Skash Explains! Today we are going to explain an incredible and thrilling movie in complete detail from start to finish. So without wasting any time, let's dive right into the story!"
+        lang_instruction = "তুমি 'Skash Explains' ইউটিউব চ্যানেলের একজন টপ-ক্লাস প্রফেশনাল ইংরেজি মুভি এক্সপ্লেইনার। পুরো মুভির শুরু থেকে শেষ পর্যন্ত প্রতিটি দৃশ্য, চরিত্র, সংলাপ, সাসপেন্স এবং ক্লাইম্যাক্স একদম বিস্তারিতভাবে ও গল্পের ছলে ইংরেজিতে সাজিয়ে লেখো যেন দর্শক পুরো মুভিটি দেখার স্বাদ পায়।"
     elif selected_lang == "Hindi":
-        lang_instruction = "তুমি একজন জনপ্রিয় হিন্দি (Hindi) মুভি এক্সপ্লেইনার ইউটিউবার। পুরো মুভির শুরু থেকে শেষ পর্যন্ত প্রতিটি গুরুত্বপূর্ণ ঘটনা, টুইস্ট এবং ক্লাইম্যাক্স আকর্ষণীয় ও সহজ হিন্দি (Hindi - দেবনাগরী) ভাষায় বিস্তারিতভাবে সাজিয়ে লেখো। প্রতিটি 'narration' অবশ্যই হিন্দিতে হবে।"
-        example_text = '[{"start_time": "00:02:15", "narration": "कहानी की शुरुआत में हम देखते हैं कि रहीम एक घने और अंधेरे जंगल के बीच से अपनी जान बचाकर भाग रहा है।"}, {"start_time": "00:05:40", "narration": "अचानक अंधेरे से एक ऐसा रहस्यमयी इंसान बाहर आता है जिसे १० साल पहले मरा हुआ मान लिया गया था!"}]'
+        intro_line = "स्वागत है आपका Skash Explains चैनल पर! आज हम एक बेहद शानदार और रोमांचक फिल्म की पूरी कहानी शुरुआत से लेकर अंत तक विस्तार से समझने वाले हैं। तो बिना किसी देरी के चलिए कहानी शुरू करते हैं!"
+        lang_instruction = "তুমি 'Skash Explains' ইউটিউব চ্যানেলের একজন টপ-ক্লাস প্রফেশনাল হিন্দি মুভি এক্সপ্লেইনার। পুরো মুভির শুরু থেকে শেষ পর্যন্ত প্রতিটি দৃশ্য, চরিত্র, সংলাপ, সাসপেন্স এবং ক্লাইম্যাক্স একদম বিস্তারিতভাবে ও গল্পের ছলে হিন্দিতে (देवनागरी) সাজিয়ে লেখো যেন দর্শক পুরো মুভিটি দেখার স্বাদ পায়।"
     else:
-        lang_instruction = "তুমি একজন জনপ্রিয় বাংলা (Bangla) মুভি এক্সপ্লেইনার ইউটিউবার। পুরো মুভির শুরু থেকে শেষ পর্যন্ত প্রতিটি গুরুত্বপূর্ণ ঘটনা, টুইস্ট এবং ক্লাইম্যাক্স আকর্ষণীয় ও সহজ বাংলা ভাষায় বিস্তারিতভাবে সাজিয়ে লেখো। প্রতিটি 'narration' অবশ্যই বাংলায় হবে।"
-        example_text = '[{"start_time": "00:02:15", "narration": "গল্পের শুরুতেই আমরা দেখতে পাই রহিম এক গভীর ও অন্ধকার জঙ্গলের ভেতর দিয়ে প্রাণপণে দৌড়াচ্ছে, কারণ কেউ একজন তাকে তাড়া করছে।"}, {"start_time": "00:05:40", "narration": "হঠাৎ অন্ধকার থেকে তার সামনে এমন এক রহস্যময় মানুষ এসে দাঁড়ায় যাকে সবাই ১০ বছর আগে মৃত ভেবেছিল!"}]'
+        intro_line = "হ্যালো বন্ধুরা, স্বাগতম আপনাদের প্রিয় চ্যানেল Skash Explains-এ! আজ আমরা দারুণ রোমাঞ্চকর একটি মুভির পুরো গল্প শুরু থেকে শেষ পর্যন্ত একদম বিস্তারিতভাবে সহজ বাংলায় জানব। তো চলুন, আর দেরি না করে মূল গল্পে চলে যাওয়া যাক!"
+        lang_instruction = "তুমি 'Skash Explains' ইউটিউব চ্যানেলের একজন টপ-ক্লাস প্রফেশনাল বাংলা মুভি এক্সপ্লেইনার। পুরো মুভির শুরু থেকে শেষ পর্যন্ত প্রতিটি দৃশ্য, চরিত্র, সংলাপ, সাসপেন্স এবং ক্লাইম্যাক্স একদম বিস্তারিতভাবে ও গল্পের ছলে সহজ বাংলায় সাজিয়ে লেখো যেন দর্শক পুরো মুভিটি দেখার স্বাদ পায়।"
 
     prompt = f"""
     {lang_instruction}
-    এই পুরো মুভির অডিওটি শুনে পুরো মুভির গল্পটি শুরু থেকে শেষ পর্যন্ত এমনভাবে বিস্তারিত সাজিয়ে লেখো যেন দর্শক পুরো মুভিটি দেখার স্বাদ পায়।
+    এই পুরো মুভির অডিওটি মন দিয়ে শুনে পুরো মুভির গল্পটি এমনভাবে বিস্তারিত সাজিয়ে লেখো যেন কোনো গুরুত্বপূর্ণ দৃশ্য বা টুইস্ট বাদ না পড়ে।
 
     নিয়মাবলি:
     ১. আউটপুট অবশ্যই শুধুমাত্র একটি JSON লিস্ট ফরম্যাটে দিবে। অন্য কোনো লেখা দিবে না।
-    ২. প্রতিটি অংশে 'narration' ({selected_lang} ভাষায় বিস্তারিত গল্প বলার স্ক্রিপ্ট, যা পড়তে ৮ থেকে ১০ সেকেন্ড সময় লাগবে) এবং 'start_time' (মুভির ঠিক ওই দৃশ্যটি শুরু হওয়ার সময় "HH:MM:SS" ফরম্যাটে) থাকবে।
-    ৩. পুরো মুভি কভার করার জন্য মোট ৬০ থেকে ৭০টি দৃশ্য (Scenes) তৈরি করবে, যাতে ফাইনাল ভিডিওটি ৮ থেকে ১২ মিনিটের হয়।
-
-    উদাহরণ ফরম্যাট:
-    {example_text}
+    ২. একদম প্রথম দৃশ্যের (Scene 1) 'narration' অবশ্যই হুবহু এই ইন্ট্রোটি হবে: "{intro_line}" এবং এর 'start_time' হবে "00:00:30"।
+    ৩. পুরো মুভির শুরু থেকে শেষ পর্যন্ত কভার করার জন্য মোট ১০০ থেকে ১২০টি দৃশ্য (Scenes) তৈরি করবে। প্রতিটি 'narration' একটু বড় ও বিস্তারিত হবে (যা পড়তে ৮ থেকে ১০ সেকেন্ড সময় লাগবে) এবং 'start_time' হবে মুভির ঠিক ওই দৃশ্যটি শুরু হওয়ার সময় ("HH:MM:SS" ফরম্যাটে)।
+    ৪. একদম শেষ দৃশ্যে মুভির সমাপ্তি বুঝিয়ে Skash Explains চ্যানেলটি সাবস্ক্রাইব করার কথা বলে বিদায় নিবে।
     """
 
-    print(f"Generating detailed {selected_lang} script for YouTube...")
+    print(f"Generating 12-15 minute professional {selected_lang} script for Skash Explains...")
     response = client.models.generate_content(
         model="gemini-3.5-flash-lite",
         contents=[audio_file, prompt]
@@ -46,7 +44,7 @@ def generate_movie_script():
     raw_text = response.text.strip().replace("```json", "").replace("```", "").strip()
     with open("script.json", "w", encoding="utf-8") as f:
         f.write(raw_text)
-    print("Detailed YouTube script generated successfully!")
+    print("Professional 12-15 min Skash Explains script generated successfully!")
 
 if __name__ == "__main__":
     generate_movie_script()
