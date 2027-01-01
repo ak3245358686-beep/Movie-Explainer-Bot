@@ -10,8 +10,8 @@ def generate_movie_script():
     print("Creating lightweight visual-audio preview for exact character & scene sync...")
     subprocess.run([
         "ffmpeg", "-y", "-i", "movie.mp4",
-        "-vf", "scale=360:-2,fps=2",
-        "-c:v", "libx264", "-crf", "35", "-preset", "ultrafast",
+        "-vf", "scale=256:-2,fps=1",
+        "-c:v", "libx264", "-crf", "36", "-preset", "ultrafast",
         "-c:a", "aac", "-b:a", "24k", "-ac", "1",
         "movie_preview.mp4"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -52,21 +52,22 @@ def generate_movie_script():
     ]
     """
 
-    models_to_try = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+    models_to_try = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.0-flash"]
     response = None
 
-    for attempt in range(6):
+    for attempt in range(12):
         current_model = models_to_try[attempt % len(models_to_try)]
         try:
-            print(f"Generating spoiler-free {selected_lang} script using {current_model} (Attempt {attempt+1})...")
+            print(f"Generating spoiler-free {selected_lang} script using {current_model} (Attempt {attempt+1}/12)...")
             response = client.models.generate_content(
                 model=current_model,
                 contents=[video_file, prompt]
             )
             break
         except Exception as e:
-            print(f"Model busy ({e}), switching model in 10 seconds...")
-            time.sleep(10)
+            wait_sec = 15 + (attempt * 3)
+            print(f"Server busy ({e}), waiting {wait_sec}s before switching model...")
+            time.sleep(wait_sec)
 
     if response is None:
         raise RuntimeError("Gemini models are temporarily overloaded. Please try again.")
