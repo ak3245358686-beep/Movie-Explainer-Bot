@@ -38,7 +38,7 @@ def create_pre_intro_animation(total_movie_dur):
     for idx, ft in enumerate(flash_times):
         p_path = f"clips/pre_flash_{idx}.mp4"
         vf = (
-            "scale=2160:1215:force_original_aspect_ratio=increase,crop=2160:1215,"
+            "hflip,scale=2160:1215:force_original_aspect_ratio=increase,crop=2160:1215,"
             "zoompan=z='min(zoom+0.01,1.15)':d=20:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=30,"
             "eq=contrast=1.16:saturation=1.28:brightness=0.02,"
             "drawbox=x=0:y=0:w=iw:h=95:color=black@1:t=fill,drawbox=x=0:y=ih-95:w=iw:h=95:color=black@1:t=fill,"
@@ -64,7 +64,7 @@ def create_pro_intro(total_movie_dur):
     for idx, bt in enumerate(beat_times):
         p_path = f"clips/intro_b_{idx}.mp4"
         zoom = "1.12" if idx % 2 == 0 else "1.18"
-        vf = f"scale=trunc(iw*{zoom}/2)*2:trunc(ih*{zoom}/2)*2,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,colorbalance=rs=-0.03:gs=0.01:bs=0.05,eq=contrast=1.16:saturation=1.25:brightness=-0.22,gblur=sigma=2.5,fade=t=in:st=0:d=0.15,fade=t=out:st=0.75:d=0.15"
+        vf = f"hflip,scale=trunc(iw*{zoom}/2)*2:trunc(ih*{zoom}/2)*2,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,colorbalance=rs=-0.03:gs=0.01:bs=0.05,eq=contrast=1.16:saturation=1.25:brightness=-0.22,gblur=sigma=2.5,fade=t=in:st=0:d=0.15,fade=t=out:st=0.75:d=0.15"
         subprocess.run(["ffmpeg", "-y", "-ss", str(bt), "-t", "0.9", "-i", "movie.mp4", "-vf", vf, "-an", "-c:v", "libx264", "-preset", "superfast", "-crf", "20", "-r", "30", p_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if os.path.exists(p_path):
             intro_parts.append(f"file 'intro_b_{idx}.mp4'")
@@ -82,7 +82,7 @@ def create_pro_intro(total_movie_dur):
             f"drawtext={font_opt}text='CINEMATIC MOVIE STORYTELLING':fontcolor=#FFFFFF:fontsize=36:borderw=3:bordercolor=#090429:shadowcolor=black@0.85:shadowx=3:shadowy=3:x=(w-text_w)/2:y=(h-text_h)/2+75:alpha='if(lt(t,0.6),0,if(lt(t,1.1),(t-0.6)/0.5,if(lt(t,2.8),1,if(lt(t,3.4),(3.4-t)/0.6,0))))',"
             "vignette=PI/4,fade=t=in:st=0:d=0.4,fade=t=out:st=3.1:d=0.5"
         )
-        subprocess.run(["ffmpeg", "-y", "-i", "clips/intro_raw.mp4", "-f", "lavfi", "-t", "3.6", "-i", "sine=frequency=52:sample_rate=44100,afade=t=in:ss=0:d=0.2,afade=t=out:st=2.6:d=1.0,volume=0.55", "-vf", vf_text, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-preset", "superfast", "-crf", "20", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-shortest", "clips/channel_intro.mp4"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["ffmpeg", "-y", "-i", "clips/intro_raw.mp4", "-f", "lavfi", "-t", "3.6", "-i", "sine=frequency=52:sample_rate=44100,afade=t=in:ss=0:d=0.2,afade=t=out:st=2.6:d=1.0,volume=0.55", "-vf", vft if False else vf_text, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-preset", "superfast", "-crf", "20", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-shortest", "clips/channel_intro.mp4"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def render_single_scene(args):
     i, scene, total_movie_dur, total_scenes = args
     audio_path = f"audios/part_{i}.mp3"
@@ -105,7 +105,7 @@ def render_single_scene(args):
         zoom_factor = random.choice(["1.14", "1.18", "1.22"])
         fade_out_start = max(0.1, chunk - 0.12)
         vf_filter = (
-            "setpts=0.95*PTS,"
+            "hflip,setpts=0.95*PTS,"
             f"scale=trunc(iw*{zoom_factor}/2)*2:trunc(ih*{zoom_factor}/2)*2,"
             "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,"
             "colorbalance=rs=0.05:gs=-0.02:bs=-0.05:rm=0.03:bm=-0.03,"
