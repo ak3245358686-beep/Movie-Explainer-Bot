@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import asyncio
 import edge_tts
 
@@ -9,7 +10,6 @@ async def generate_voices():
     with open("script.json", "r", encoding="utf-8") as f:
         scenes = json.load(f)
 
-    # স্ক্রিপ্ট থেকে স্বয়ংক্রিয়ভাবে মুভির মুড (horror / comedy / thriller) শনাক্ত করা
     detected_mood = scenes[0].get("mood", "thriller").lower() if scenes else "thriller"
     print(f"Detected Movie Mood: {detected_mood.upper()}")
 
@@ -20,36 +20,37 @@ async def generate_voices():
     else:
         voice_name = "bn-BD-PradeepNeural"
 
-    # মুড অনুযায়ী গলার স্বর (Pitch) ও গতি (Rate) অটো-অ্যাডজাস্টমেন্ট
     if "horror" in detected_mood:
-        rate = "-4%"
-        pitch = "-6Hz"
+        rate = "-7%"
+        pitch = "-9Hz"
     elif "comedy" in detected_mood:
-        rate = "+9%"
+        rate = "+6%"
         pitch = "+3Hz"
     else:
-        rate = "+6%"
-        pitch = "-1Hz"
+        rate = "-3%"
+        pitch = "-5Hz"
 
     os.makedirs("audios", exist_ok=True)
 
     for i, scene in enumerate(scenes):
         output_file = f"audios/part_{i}.mp3"
-        text_to_speak = scene["narration"].strip()
-        
-        current_rate = "+2%" if (i == 0 and "horror" in detected_mood) else ("+8%" if i == 0 else rate)
-        
-        print(f"Generating {detected_mood} voice ({selected_lang}) for scene {i+1}/{len(scenes)}...")
+        raw_text = scene["narration"].strip()
+        natural_text = re.sub(r'[।\.!?]+', '... ', raw_text)
+        natural_text = natural_text.replace(",", ", ")
+
+        current_rate = "-4%" if (i == 0 and "horror" in detected_mood) else rate
+
+        print(f"Generating {detected_mood} voice ({selected_lang}) for scene {i+1}...")
         communicate = edge_tts.Communicate(
-            text_to_speak,
+            natural_text,
             voice_name,
             rate=current_rate,
             pitch=pitch,
-            volume="+15%"
+            volume="+18%"
         )
         await communicate.save(output_file)
 
-    print("All auto-mood pro voice clips generated successfully!")
+    print("All natural thriller voice clips generated successfully!")
 
 if __name__ == "__main__":
     asyncio.run(generate_voices())
