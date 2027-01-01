@@ -5,11 +5,10 @@ import subprocess
 from google import genai
 
 def create_lightweight_preview(input_movie="movie.mp4", output_preview="movie_preview.mp4"):
-    """Gemini API-তে দ্রুত আপলোড ও প্রসেসিংয়ের জন্য ১ FPS-এর হালকা প্রিভিউ তৈরি"""
     if not os.path.exists(input_movie):
         raise FileNotFoundError(f"{input_movie} পাওয়া যায়নি!")
         
-    print("Creating lightweight 1-FPS preview for AI analysis...")
+    print("Creating 1-FPS lightweight preview for Gemini analysis...")
     cmd = [
         "ffmpeg", "-y", "-i", input_movie,
         "-vf", "fps=1,scale=640:-2",
@@ -18,8 +17,6 @@ def create_lightweight_preview(input_movie="movie.mp4", output_preview="movie_pr
         output_preview
     ]
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    size_mb = os.path.getsize(output_preview) / (1024 * 1024)
-    print(f"Preview created: {output_preview} ({size_mb:.2f} MB)")
 
 def generate_movie_script():
     api_key = os.environ.get("GEMINI_API_KEY")
@@ -35,38 +32,33 @@ def generate_movie_script():
     uploaded_file = client.files.upload(file="movie_preview.mp4")
 
     while uploaded_file.state.name == "PROCESSING":
-        print("Waiting for video processing...")
+        print("Waiting for AI video processing...")
         time.sleep(5)
         uploaded_file = client.files.get(name=uploaded_file.name)
 
     if uploaded_file.state.name != "ACTIVE":
-        raise RuntimeError(f"Video upload failed with state: {uploaded_file.state.name}")
+        raise RuntimeError(f"Video upload failed: {uploaded_file.state.name}")
 
     prompt = f"""
-    You are an expert cinematic movie explainer and storyteller.
-    Watch this entire movie carefully and write a thrilling, engaging, story-driven movie explanation script in {target_lang}.
+    You are a master cinematic movie storyteller (famous for thrilling superhero, sci-fi, and action movie explanations).
+    Watch this entire movie from start to end and write a gripping, high-energy, scene-by-scene explanation script in natural, dramatic {target_lang}.
 
     STRICT RULES:
-    1. Return ONLY a valid JSON array (list of objects). Do not include markdown formatting (no ```json) or extra text.
-    2. Create 25 to 40 chronological scenes covering the full story from beginning to climax/ending.
+    1. Return ONLY a valid JSON array of objects.
+    2. Create 75 to 95 chronological scenes covering the entire movie in full detail (so the final video becomes 15 to 20 minutes long).
     3. Each object must have exact keys:
-       - "start_time": exact timestamp in "HH:MM:SS" format where this scene occurs in the video.
-       - "mood": one of ["thriller", "horror", "action", "emotional", "comedy", "suspense"].
-       - "narration": engaging storytelling voiceover script in {target_lang} (2-4 sentences per scene).
-
-    Example Output:
-    [
-      {{"start_time": "00:01:15", "mood": "suspense", "narration": "গল্পের শুরুতেই আমরা দেখতে পাই এক নির্জন বাড়িতে রহস্যময় কিছু ঘটতে চলেছে..."}},
-      {{"start_time": "00:05:40", "mood": "thriller", "narration": "হঠাৎ দরজায় কড়া নাড়ার শব্দ শুনে নায়ক চমকে ওঠে..."}}
-    ]
+       - "start_time": exact timestamp in "HH:MM:SS" format where the scene occurs.
+       - "mood": one of ["epic", "action", "thriller", "suspense", "emotional", "horror"].
+       - "narration": gripping, fast-paced storytelling voiceover in {target_lang} (3 to 4 impactful sentences per scene).
     """
 
-    # এক মডেল বন্ধ হলে বা লিমিট শেষ হলে অটো পরের মডেলে চলে যাবে
+    # পূর্ণাঙ্গ মাল্টি-মডেল ব্যাকআপ চেইন (একটি বন্ধ হলে বা কোটা শেষ হলে অটো পরেরটিতে যাবে)
     models_to_try = [
         "gemini-3.8-flash",
         "gemini-3.5-flash",
         "gemini-3.5-flash-lite",
         "gemini-3-flash-preview",
+        "gemini-3.0-flash",
         "gemini-3.1-flash-lite",
         "gemini-4-hydrogen"
     ]
@@ -77,13 +69,14 @@ def generate_movie_script():
             print(f"Generating script using {model_name}...")
             response = client.models.generate_content(
                 model=model_name,
-                contents=[uploaded_file, prompt]
+                contents=[uploaded_file, prompt],
+                config={"response_mime_type": "application/json"}
             )
             if response and response.text:
-                print(f"Success with {model_name}!")
+                print(f"SUCCESS! Script generated with {model_name}")
                 break
         except Exception as e:
-            print(f"Model {model_name} failed ({e}). Switching to next model...")
+            print(f"Model {model_name} unavailable ({e}). Switching to backup model...")
 
     try:
         client.files.delete(name=uploaded_file.name)
@@ -91,23 +84,16 @@ def generate_movie_script():
         pass
 
     if not response or not response.text:
-        raise RuntimeError("সবগুলো Gemini মডেল ব্যর্থ হয়েছে! API Key বা কোটা চেক করুন।")
+        raise RuntimeError("সবগুলো ব্যাকআপ Gemini মডেল ব্যর্থ হয়েছে! API Key বা কোটা চেক করুন।")
 
-    raw_text = response.text.strip()
-    if raw_text.startswith("```"):
-        raw_text = raw_text.split("\n", 1)[-1]
-    if raw_text.endswith("```"):
-        raw_text = raw_text.rsplit("```", 1)[0]
-    raw_text = raw_text.strip()
-
-    scenes = json.loads(raw_text)
-    if not scenes or len(scenes) == 0:
+    scenes = json.loads(response.text.strip())
+    if not scenes:
         raise ValueError("Generated script is empty!")
 
     with open("script.json", "w", encoding="utf-8") as f:
         json.dump(scenes, f, ensure_ascii=False, indent=2)
 
-    print(f"SUCCESS! Saved {len(scenes)} scenes to script.json")
+    print(f"Saved {len(scenes)} detailed scenes to script.json!")
 
 if __name__ == "__main__":
     generate_movie_script()
