@@ -177,7 +177,6 @@ def render_single_scene(args):
     if audio_dur <= 0:
         return None
 
-    # CapCut Pro স্টাইল: প্রতি ২.২ সেকেন্ড পরপর ফাস্ট কাট + ডাইনামিক জুম-ইন মোশন + ফ্ল্যাশ ট্রানজিশন
     target_dur = audio_dur + 0.12
     max_clip_len = 2.2
     sub_clips = []
@@ -191,12 +190,12 @@ def render_single_scene(args):
         sub_path = f"clips/sub_{i}_{sub_idx}.mp4"
 
         speed = random.choice(["0.95", "0.96"])
-        # প্রতি ২.২ সেকেন্ডে স্মুথ CapCut জুম-ইন মোশন (1.10x থেকে 1.22x পর্যন্ত) + শুরুতে ২ ফ্রেম ফ্ল্যাশ ট্রানজিশন
+        zoom = random.choice(["1.12", "1.16", "1.20"])
         vf_filter = (
             f"setpts={speed}*PTS,hflip,"
-            "scale=2200:-2,"
-            "zoompan=z='min(zoom+0.0018,1.16)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=30,"
-            "fade=t=in:st=0:d=0.07:color=white,"
+            f"scale=trunc(iw*{zoom}/2)*2:trunc(ih*{zoom}/2)*2,"
+            "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,"
+            "fade=t=in:st=0:d=0.06:color=white,"
             "colorbalance=rs=-0.04:gs=0.03:bs=0.04:rm=0.02:gm=0.02,"
             "eq=contrast=1.16:saturation=1.24:brightness=0.01:unsharp=5:5:0.9:5:5:0.0"
         )
@@ -251,6 +250,7 @@ def build_video():
             if res:
                 concat_list.append(res)
 
+    print(f"Successfully rendered {len(concat_list)-1}/{len(scenes)} scenes!")
     with open("clips/concat.txt", "w") as f:
         f.write("\n".join(concat_list))
 
