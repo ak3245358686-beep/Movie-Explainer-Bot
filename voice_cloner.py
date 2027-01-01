@@ -1,56 +1,54 @@
-import json
 import os
-import re
+import json
 import asyncio
 import edge_tts
 
-async def generate_voices():
-    selected_lang = os.environ.get("LANGUAGE", "Bangla")
+async def generate_voiceovers():
+    if not os.path.exists("script.json"):
+        raise FileNotFoundError("script.json পাওয়া যায়নি!")
 
     with open("script.json", "r", encoding="utf-8") as f:
         scenes = json.load(f)
 
-    detected_mood = scenes[0].get("mood", "thriller").lower() if scenes else "thriller"
-    print(f"Detected Movie Mood: {detected_mood.upper()}")
-
-    if selected_lang == "English":
-        voice_name = "en-US-AndrewNeural"
-    elif selected_lang == "Hindi":
-        voice_name = "hi-IN-MadhurNeural"
-    else:
-        voice_name = "bn-BD-PradeepNeural"
-
-    if "horror" in detected_mood:
-        rate = "-7%"
-        pitch = "-9Hz"
-    elif "comedy" in detected_mood:
-        rate = "+6%"
-        pitch = "+3Hz"
-    else:
-        rate = "-3%"
-        pitch = "-5Hz"
-
+    target_lang = os.environ.get("TARGET_LANGUAGE", "Bengali").lower()
     os.makedirs("audios", exist_ok=True)
 
+    # ভাষা অনুযায়ী সেরা ও স্পষ্ট ভয়েস নির্বাচন
+    if "hindi" in target_lang:
+        voice = "hi-IN-MadhurNeural"
+    elif "english" in target_lang:
+        voice = "en-US-ChristopherNeural"
+    else:
+        # বাংলা গল্প বলার জন্য সেরা গভীর কণ্ঠ (মেয়ে কণ্ঠ চাইলে 'bn-BD-NabanitaNeural' দিন)
+        voice = "bn-BD-PradeepNeural"
+
+    print(f"Generating cinematic voiceovers using {voice} for {len(scenes)} scenes...")
+
     for i, scene in enumerate(scenes):
-        output_file = f"audios/part_{i}.mp3"
-        raw_text = scene["narration"].strip()
-        natural_text = re.sub(r'[।\.!?]+', '... ', raw_text)
-        natural_text = natural_text.replace(",", ", ")
+        text = scene.get("narration", "").strip()
+        mood = scene.get("mood", "thriller").lower()
+        out_path = f"audios/part_{i}.mp3"
 
-        current_rate = "-4%" if (i == 0 and "horror" in detected_mood) else rate
+        if not text:
+            continue
 
-        print(f"Generating {detected_mood} voice ({selected_lang}) for scene {i+1}...")
-        communicate = edge_tts.Communicate(
-            natural_text,
-            voice_name,
-            rate=current_rate,
-            pitch=pitch,
-            volume="+18%"
-        )
-        await communicate.save(output_file)
+        # মুড অনুযায়ী কণ্ঠের গতি ও গাম্ভীর্য পরিবর্তন
+        if mood in ["horror", "suspense"]:
+            rate = "-4%"
+            pitch = "-4Hz"
+        elif mood in ["action", "thriller"]:
+            rate = "+6%"
+            pitch = "+1Hz"
+        elif mood == "emotional":
+            rate = "-6%"
+            pitch = "-2Hz"
+        else:
+            rate = "+2%"
+            pitch = "+0Hz"
 
-    print("All natural thriller voice clips generated successfully!")
+        communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
+        await communicate.save(out_path)
+        print(f"Saved audio {i+1}/{len(scenes)} [{mood}] -> {out_path}")
 
 if __name__ == "__main__":
-    asyncio.run(generate_voices())
+    asyncio.run(generate_voiceovers())
