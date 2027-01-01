@@ -1,3 +1,41 @@
+import json
+import os
+import wave
+import math
+import struct
+import random
+import subprocess
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from concurrent.futures import ThreadPoolExecutor
+
+def get_duration(file_path):
+    if not os.path.exists(file_path):
+        return 0.0
+    cmd = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", file_path]
+    result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    val = result.stdout.strip()
+    return float(val) if val else 0.0
+
+def time_to_sec(t_str):
+    parts = [float(p) for p in t_str.split(":")]
+    if len(parts) == 3:
+        return parts[0] * 3600 + parts[1] * 60 + parts[2]
+    elif len(parts) == 2:
+        return parts[0] * 60 + parts[1]
+    return parts[0]
+
+def get_font_path():
+    fonts = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
+    ]
+    for f in fonts:
+        if os.path.exists(f):
+            return f
+    return ""
+
 def create_samsung_boot_intro(channel_name="SKASH EXPLAINS", duration=3.5, mood="thriller"):
     """সব ধরনের মুভির (Horror/Comedy/Action/Thriller) জন্য পার্মানেন্ট ব্র্যান্ড ইন্ট্রো"""
     print(f"Creating Universal Cinematic Brand Intro ({mood.upper()})...")
@@ -7,7 +45,6 @@ def create_samsung_boot_intro(channel_name="SKASH EXPLAINS", duration=3.5, mood=
     font = ImageFont.truetype(font_path, 102) if font_path else ImageFont.load_default()
     sub_font = ImageFont.truetype(font_path, 30) if font_path else ImageFont.load_default()
 
-    # মুভির ধরন অনুযায়ী কালার থিম (সব মুভির জন্য মানানসই)
     if "horror" in mood:
         bg_col, ring_col, particle_col = (8, 3, 6, 255), (235, 30, 45), (255, 85, 30, 190)
     elif "comedy" in mood:
@@ -48,7 +85,6 @@ def create_samsung_boot_intro(channel_name="SKASH EXPLAINS", duration=3.5, mood=
         "-c:a", "aac", "-b:a", "192k", "-shortest", "clips/channel_intro.mp4"
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
-
     for f_idx in range(total_frames):
         prog = f_idx / total_frames
         canvas = Image.new("RGBA", (w, h), bg_col)
@@ -103,6 +139,7 @@ def create_samsung_boot_intro(channel_name="SKASH EXPLAINS", duration=3.5, mood=
 
     proc.stdin.close()
     proc.wait()
+
 def create_horror_bgm(duration_sec):
     """পুরো ভিডিওর জন্য গা ছমছম করা ডার্ক হরর ড্রোন ও হার্টবিট মিউজিক"""
     sr = 44100
