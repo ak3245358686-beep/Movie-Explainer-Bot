@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 
 def get_duration(file_path):
     if not os.path.exists(file_path):
@@ -33,13 +34,13 @@ def get_font_path():
     return ""
 
 def create_pro_intro(total_movie_dur):
-    print("Creating Pro YouTuber Colored Cinematic Animated Intro...")
+    print("Creating Pro YouTuber Colored Cinematic Animated Intro (1080p)...")
 
     if os.path.exists("custom_intro.mp4"):
         subprocess.run([
             "ffmpeg", "-y", "-i", "custom_intro.mp4",
             "-vf", "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", "30",
+            "-c:v", "libx264", "-preset", "superfast", "-crf", "20", "-r", "30",
             "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
             "clips/channel_intro.mp4"
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -67,7 +68,7 @@ def create_pro_intro(total_movie_dur):
         subprocess.run([
             "ffmpeg", "-y", "-ss", str(bt), "-t", "0.9",
             "-i", "movie.mp4", "-vf", vf, "-an",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-c:v", "libx264", "-preset", "superfast", "-crf", "20",
             "-r", "30", p_path
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if os.path.exists(p_path):
@@ -79,7 +80,7 @@ def create_pro_intro(total_movie_dur):
     subprocess.run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0",
         "-i", "clips/intro_list.txt",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        "-c:v", "libx264", "-preset", "superfast", "-crf", "20",
         "clips/intro_raw.mp4"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -99,7 +100,7 @@ def create_pro_intro(total_movie_dur):
             "-i", "sine=frequency=52:sample_rate=44100,afade=t=in:ss=0:d=0.2,afade=t=out:st=2.6:d=1.0,volume=0.55",
             "-filter_complex", filter_complex,
             "-map", "[v]", "-map", "2:a:0",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-c:v", "libx264", "-preset", "superfast", "-crf", "20",
             "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
             "-shortest", "clips/channel_intro.mp4"
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -122,10 +123,101 @@ def create_pro_intro(total_movie_dur):
             "-i", "sine=frequency=52:sample_rate=44100,afade=t=in:ss=0:d=0.2,afade=t=out:st=2.6:d=1.0,volume=0.55",
             "-vf", vf_text,
             "-map", "0:v:0", "-map", "1:a:0",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-c:v", "libx264", "-preset", "superfast", "-crf", "20",
             "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
             "-shortest", "clips/channel_intro.mp4"
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def render_single_scene(args):
+    i, scene, total_movie_dur, total_scenes = args
+    audio_path = f"audios/part_{i}.mp3"
+    clip_path = f"clips/clip_{i}.mp4"
+    base_sec = time_to_sec(scene["start_time"])
+    audio_dur = get_duration(audio_path)
+    if audio_dur <= 0:
+        return None
+
+    print(f"Rendering 1080p Pro clip {i+1}/{total_scenes}...")
+    sub_clips = []
+    rem_dur = audio_dur + 0.3
+    sub_idx = 0
+    curr_sec = base_sec
+
+    while rem_dur > 0.2:
+        if curr_sec >= total_movie_dur - 5:
+            curr_sec = max(60.0, total_movie_dur * 0.5)
+        chunk = min(3.5, rem_dur)
+        sub_filename = f"sub_{i}_{sub_idx}.mp4"
+        sub_path = f"clips/{sub_filename}"
+        zoom_factor = "1.09" if sub_idx % 2 == 0 else "1.15"
+
+        fade_in = "fade=t=in:st=0:d=0.18," if sub_idx == 0 else ""
+        fade_out = f"fade=t=out:st={max(0.1, chunk - 0.18)}:d=0.18," if rem_dur <= 3.5 else ""
+
+        vf_filter = (
+            f"scale=trunc(iw*{zoom_factor}/2)*2:trunc(ih*{zoom_factor}/2)*2,"
+            "scale=1920:1080:force_original_aspect_ratio=increase,"
+            "crop=1920:1080,"
+            "colorbalance=rs=0.04:gs=-0.01:bs=-0.04:rm=0.02:bm=-0.02,"
+            "eq=contrast=1.10:saturation=1.22:brightness=0.015,"
+            "unsharp=5:5:0.7:5:5:0.0,"
+            "vignette=PI/5,"
+            f"{fade_in}{fade_out}format=yuv420p"
+        )
+
+        subprocess.run([
+            "ffmpeg", "-y",
+            "-ss", str(curr_sec),
+            "-t", str(chunk),
+            "-i", "movie.mp4",
+            "-vf", vf_filter,
+            "-an",
+            "-c:v", "libx264",
+            "-preset", "superfast",
+            "-crf", "20",
+            "-r", "30",
+            sub_path
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        if os.path.exists(sub_path):
+            sub_clips.append(f"file '{sub_filename}'")
+
+        rem_dur -= chunk
+        curr_sec += chunk
+        sub_idx += 1
+
+    if not sub_clips:
+        return None
+
+    sub_list_file = f"clips/sublist_{i}.txt"
+    with open(sub_list_file, "w") as f:
+        f.write("\n".join(sub_clips))
+
+    merged_video = f"clips/v_{i}.mp4"
+    subprocess.run([
+        "ffmpeg", "-y", "-f", "concat", "-safe", "0",
+        "-i", sub_list_file,
+        "-c:v", "copy",
+        merged_video
+    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    subprocess.run([
+        "ffmpeg", "-y",
+        "-i", merged_video,
+        "-i", audio_path,
+        "-f", "lavfi", "-t", str(audio_dur + 0.5),
+        "-i", "anoisesrc=color=pink:amplitude=0.015,lowpass=f=220",
+        "-filter_complex", "[1:a]volume=1.15[voice];[2:a]volume=0.25[bg];[voice][bg]amix=inputs=2:duration=first[aout]",
+        "-map", "0:v:0",
+        "-map", "[aout]",
+        "-c:v", "copy",
+        "-c:a", "aac",
+        "-b:a", "192k",
+        "-ar", "44100",
+        "-shortest",
+        clip_path
+    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    return f"file 'clip_{i}.mp4'" if os.path.exists(clip_path) else None
 
 def build_video():
     with open("script.json", "r", encoding="utf-8") as f:
@@ -139,107 +231,22 @@ def build_video():
     if os.path.exists("clips/channel_intro.mp4"):
         concat_list.append("file 'channel_intro.mp4'")
 
-    for i, scene in enumerate(scenes):
-        audio_path = f"audios/part_{i}.mp3"
-        clip_path = f"clips/clip_{i}.mp4"
-        base_sec = time_to_sec(scene["start_time"])
-        audio_dur = get_duration(audio_path)
-        if audio_dur <= 0:
-            continue
+    tasks = [(i, scene, total_movie_dur, len(scenes)) for i, scene in enumerate(scenes)]
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        results = list(executor.map(render_single_scene, tasks))
 
-        print(f"Rendering Pro Color-Graded & Copyright-Safe clip {i+1}/{len(scenes)}...")
-
-        sub_clips = []
-        rem_dur = audio_dur + 0.3
-        sub_idx = 0
-        curr_sec = base_sec
-
-        while rem_dur > 0.2:
-            if curr_sec >= total_movie_dur - 5:
-                curr_sec = max(60.0, total_movie_dur * 0.5)
-            chunk = min(3.5, rem_dur)
-            sub_filename = f"sub_{i}_{sub_idx}.mp4"
-            sub_path = f"clips/{sub_filename}"
-            zoom_factor = "1.09" if sub_idx % 2 == 0 else "1.15"
-
-            fade_in = "fade=t=in:st=0:d=0.18," if sub_idx == 0 else ""
-            fade_out = f"fade=t=out:st={max(0.1, chunk - 0.18)}:d=0.18," if rem_dur <= 3.5 else ""
-
-            vf_filter = (
-                f"scale=trunc(iw*{zoom_factor}/2)*2:trunc(ih*{zoom_factor}/2)*2,"
-                "scale=1920:1080:force_original_aspect_ratio=increase,"
-                "crop=1920:1080,"
-                "colorbalance=rs=0.04:gs=-0.01:bs=-0.04:rm=0.02:bm=-0.02,"
-                "eq=contrast=1.10:saturation=1.22:brightness=0.015,"
-                "unsharp=5:5:0.7:5:5:0.0,"
-                "vignette=PI/5,"
-                f"{fade_in}{fade_out}format=yuv420p"
-            )
-
-            subprocess.run([
-                "ffmpeg", "-y",
-                "-ss", str(curr_sec),
-                "-t", str(chunk),
-                "-i", "movie.mp4",
-                "-vf", vf_filter,
-                "-an",
-                "-c:v", "libx264",
-                "-preset", "veryfast",
-                "-crf", "20",
-                "-r", "30",
-                sub_path
-            ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-            if os.path.exists(sub_path):
-                sub_clips.append(f"file '{sub_filename}'")
-
-            rem_dur -= chunk
-            curr_sec += chunk
-            sub_idx += 1
-
-        if not sub_clips:
-            continue
-
-        sub_list_file = f"clips/sublist_{i}.txt"
-        with open(sub_list_file, "w") as f:
-            f.write("\n".join(sub_clips))
-
-        merged_video = f"clips/v_{i}.mp4"
-        subprocess.run([
-            "ffmpeg", "-y", "-f", "concat", "-safe", "0",
-            "-i", sub_list_file,
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-            merged_video
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-        subprocess.run([
-            "ffmpeg", "-y",
-            "-i", merged_video,
-            "-i", audio_path,
-            "-f", "lavfi", "-t", str(audio_dur + 0.5),
-            "-i", "anoisesrc=color=pink:amplitude=0.015,lowpass=f=220",
-            "-filter_complex", "[1:a]volume=1.15[voice];[2:a]volume=0.25[bg];[voice][bg]amix=inputs=2:duration=first[aout]",
-            "-map", "0:v:0",
-            "-map", "[aout]",
-            "-c:v", "copy",
-            "-c:a", "aac",
-            "-b:a", "192k",
-            "-ar", "44100",
-            "-shortest",
-            clip_path
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-        if os.path.exists(clip_path):
-            concat_list.append(f"file 'clip_{i}.mp4'")
+    for res in results:
+        if res:
+            concat_list.append(res)
 
     with open("clips/concat.txt", "w", encoding="utf-8") as f:
         f.write("\n".join(concat_list))
 
-    print("Merging all pro color-graded clips...")
+    print("Merging all 1080p pro color-graded clips...")
     subprocess.run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0",
         "-i", "clips/concat.txt",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        "-c:v", "copy",
         "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
         "temp_final.mp4"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -247,3 +254,29 @@ def build_video():
     font_path = get_font_path()
     font_opt = f"fontfile={font_path}:" if font_path else ""
 
+    if os.path.exists("logo.png"):
+        subprocess.run([
+            "ffmpeg", "-y", "-i", "temp_final.mp4", "-i", "logo.png",
+            "-filter_complex", "[1:v]scale=150:-1,format=rgba,colorchannelmixer=aa=0.80[wm];[0:v][wm]overlay=W-w-35:35",
+            "-c:v", "libx264", "-preset", "superfast", "-crf", "20",
+            "-c:a", "copy",
+            "final_movie_explained.mp4"
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        vf_wm = (
+            f"drawtext={font_opt}text='Skash Explains':fontcolor=#FFE066@0.75:fontsize=34:"
+            "borderw=2:bordercolor=#990000@0.8:box=1:boxcolor=black@0.35:boxborderw=8:"
+            "x=w-tw-35:y=35"
+        )
+        subprocess.run([
+            "ffmpeg", "-y", "-i", "temp_final.mp4",
+            "-vf", vf_wm,
+            "-c:v", "libx264", "-preset", "superfast", "-crf", "20",
+            "-c:a", "copy",
+            "final_movie_explained.mp4"
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    print("100% Copyright-Safe 1080p Pro Movie Explainer Video is ready!")
+
+if __name__ == "__main__":
+    build_video()
