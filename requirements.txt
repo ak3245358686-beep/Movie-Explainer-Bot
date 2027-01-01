@@ -1,3 +1,5 @@
 gdown
 google-genai
 edge-tts
+Pillow
+numpy
