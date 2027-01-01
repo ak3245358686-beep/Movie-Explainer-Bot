@@ -40,7 +40,6 @@ def get_font_path():
     return ""
 
 def create_doomsday_epic_intro(channel_name="SKASH EXPLAINS", duration=3.5):
-    """Avengers: Doomsday স্টাইল ডার্ক এমারেল্ড গ্রীন ও গোল্ডেন এপিক ব্র্যান্ড ইন্ট্রো"""
     print("Creating Pro Cinematic Brand Intro...")
     w, h, fps = 1920, 1080, 30
     total_frames = int(duration * fps)
@@ -141,8 +140,8 @@ def create_doomsday_epic_intro(channel_name="SKASH EXPLAINS", duration=3.5):
 
     proc.stdin.close()
     proc.wait()
+
 def create_epic_action_bgm(duration_sec):
-    """CapCut Pro স্টাইল হাই-ভোল্টেজ সাসপেন্স ও অ্যাকশন বিজিএম"""
     sr = 44100
     total = int(sr * (duration_sec + 2.0))
     epic_notes = [110.00, 130.81, 146.83, 164.81, 130.81, 98.00]
@@ -278,3 +277,4 @@ def build_video():
 
 if __name__ == "__main__":
     build_video()
+
