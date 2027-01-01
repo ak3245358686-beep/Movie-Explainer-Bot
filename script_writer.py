@@ -1,82 +1,113 @@
 import os
 import time
+import json
 import subprocess
 from google import genai
 
+def create_lightweight_preview(input_movie="movie.mp4", output_preview="movie_preview.mp4"):
+    """Gemini API-তে দ্রুত আপলোড ও প্রসেসিংয়ের জন্য ১ FPS-এর হালকা প্রিভিউ তৈরি"""
+    if not os.path.exists(input_movie):
+        raise FileNotFoundError(f"{input_movie} পাওয়া যায়নি!")
+        
+    print("Creating lightweight 1-FPS preview for AI analysis...")
+    cmd = [
+        "ffmpeg", "-y", "-i", input_movie,
+        "-vf", "fps=1,scale=640:-2",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "32",
+        "-c:a", "aac", "-b:a", "48k", "-ac", "1",
+        output_preview
+    ]
+    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    size_mb = os.path.getsize(output_preview) / (1024 * 1024)
+    print(f"Preview created: {output_preview} ({size_mb:.2f} MB)")
+
 def generate_movie_script():
-    client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-    selected_lang = os.environ.get("LANGUAGE", "Bangla")
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY সেট করা নেই!")
 
-    print("Creating lightweight visual-audio preview for exact character & scene sync...")
-    subprocess.run([
-        "ffmpeg", "-y", "-i", "movie.mp4",
-        "-vf", "scale=256:-2,fps=1",
-        "-c:v", "libx264", "-crf", "36", "-preset", "ultrafast",
-        "-c:a", "aac", "-b:a", "24k", "-ac", "1",
-        "movie_preview.mp4"
-    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    target_lang = os.environ.get("TARGET_LANGUAGE", "Bengali")
+    client = genai.Client(api_key=api_key)
 
-    print("Uploading movie preview to Gemini...")
-    video_file = client.files.upload(file="movie_preview.mp4")
+    create_lightweight_preview("movie.mp4", "movie_preview.mp4")
 
-    while video_file.state.name == "PROCESSING":
+    print("Uploading movie preview to Gemini File API...")
+    uploaded_file = client.files.upload(file="movie_preview.mp4")
+
+    while uploaded_file.state.name == "PROCESSING":
+        print("Waiting for video processing...")
         time.sleep(5)
-        video_file = client.files.get(name=video_file.name)
+        uploaded_file = client.files.get(name=uploaded_file.name)
 
-    if selected_lang == "English":
-        intro_line = "Hey guys, welcome back to Skash Explains! Today we are diving into a gripping story that will keep you hooked till the very last second."
-        lang_instruction = "You are a top YouTube movie explainer for 'Skash Explains'. Match the exact genre mood (spooky for horror, lively for comedy, intense for thriller)."
-    elif selected_lang == "Hindi":
-        intro_line = "हेलो दोस्तों, स्वागत है आपका Skash Explains में! आज हम एक ऐसी कहानी जानने जा रहे हैं जो आपके होश उड़ा देगी।"
-        lang_instruction = "तुम 'Skash Explains' चैनल के एक लोकप्रिय यूट्यूबर हो। फिल्म के मूड (हॉरर, कॉमेडी या थ्रिलर) के अनुसार बेहद दिलचस्प हिंदी में कहानी सुनाओ।"
-    else:
-        intro_line = "হ্যালো বন্ধুরা, স্বাগতম আপনাদের প্রিয় চ্যানেল Skash Explains-এ! আজকে আমরা এমন একটি অসাধারণ মুভি নিয়ে কথা বলতে যাচ্ছি, যার পরতে পরতে লুকিয়ে আছে চমক।"
-        lang_instruction = "তুমি 'Skash Explains' চ্যানেলের একজন জনপ্রিয় ইউটিউব মুভি এক্সপ্লেইনার। মুভির ধরন অনুযায়ী (হরর হলে গা ছমছমে ও রহস্যময়, কমেডি হলে মজার ও প্রাণবন্ত, আর অ্যাকশন/থ্রিলার হলে টানটান উত্তেজনার ভাষায়) সহজ ও আবেগপূর্ণ বাংলায় গল্পটি বলো।"
+    if uploaded_file.state.name != "ACTIVE":
+        raise RuntimeError(f"Video upload failed with state: {uploaded_file.state.name}")
 
     prompt = f"""
-    {lang_instruction}
-    পুরো মুভিটি দেখে নিখুঁতভাবে স্ক্রিপ্ট তৈরি করো।
+    You are an expert cinematic movie explainer and storyteller.
+    Watch this entire movie carefully and write a thrilling, engaging, story-driven movie explanation script in {target_lang}.
 
-    অত্যন্ত গুরুত্বপূর্ণ নিয়মাবলি (একটিও বাদ দেওয়া যাবে না):
-    ১. আউটপুট শুধুমাত্র একটি ভ্যালিড JSON লিস্ট ফরম্যাটে দিবে। কোনো বাড়তি কথা বা মার্কডাউন লিখবে না।
-    ২. মুভির ধরন বুঝে প্রতিটি অবজেক্টে `"mood"` ফিল্ড রাখবে, যার মান হবে শুধুমাত্র `"horror"`, `"comedy"`, অথবা `"thriller"` এর মধ্যে যেকোনো একটি।
-    ৩. মুভির একদম শুরুর টাইটেল/ক্রেডিট সিন এবং শেষের ক্রেডিট সিন সম্পূর্ণ বাদ দিবে।
-    ৪. **সাসপেন্স ও স্পয়লার নিয়ম:** মুভির আসল ভিলেন বা রহস্য যদি শেষে উন্মোচিত হয়, তবে শুরুর দিকে তা একদমই বলবে না! দর্শক যেন সাসপেন্সে থাকে।
-    ৫. **প্রথম দৃশ্য (Scene 1 - Hook & Intro):** মুভির শুরুর দিকের আকর্ষণীয় একটি দৃশ্য (স্পয়লার ছাড়া) দেখিয়ে ২ লাইনে কৌতূহল তৈরি করবে এবং সাথে বলবে: "{intro_line}"।
-    ৬. **ক্যারেক্টার ও দৃশ্যের মিল:** তুমি যখন যে চরিত্র বা ঘটনা নিয়ে কথা বলবে, `start_time` ("HH:MM:SS") অবশ্যই ভিডিওর ঠিক সেই সেকেন্ডে হতে হবে যেখানে ওই চরিত্র বা ঘটনাটি ঘটছে।
-    ৭. ২য় দৃশ্য থেকে শেষ পর্যন্ত পুরো গল্পটি ধারাবাহিকভাবে শেষ করার জন্য মোট ৪৫ থেকে ৫০টি সিন (Scenes) তৈরি করবে। প্রতিটি `narration` ৩-৪টি পূর্ণ বাক্যে (প্রায় ৪০-৫০ শব্দ) হবে।
+    STRICT RULES:
+    1. Return ONLY a valid JSON array (list of objects). Do not include markdown formatting (no ```json) or extra text.
+    2. Create 25 to 40 chronological scenes covering the full story from beginning to climax/ending.
+    3. Each object must have exact keys:
+       - "start_time": exact timestamp in "HH:MM:SS" format where this scene occurs in the video.
+       - "mood": one of ["thriller", "horror", "action", "emotional", "comedy", "suspense"].
+       - "narration": engaging storytelling voiceover script in {target_lang} (2-4 sentences per scene).
 
-    JSON ফরম্যাট উদাহরণ:
+    Example Output:
     [
-      {{"start_time": "00:05:12", "mood": "horror", "narration": "একটি নির্জন রাতে হঠাৎ ঘটে যায় এক অবিশ্বাস্য ঘটনা... {intro_line}"}},
-      {{"start_time": "00:02:15", "mood": "horror", "narration": "সিনেমার শুরুতেই আমরা দেখতে পাই..."}}
+      {{"start_time": "00:01:15", "mood": "suspense", "narration": "গল্পের শুরুতেই আমরা দেখতে পাই এক নির্জন বাড়িতে রহস্যময় কিছু ঘটতে চলেছে..."}},
+      {{"start_time": "00:05:40", "mood": "thriller", "narration": "হঠাৎ দরজায় কড়া নাড়ার শব্দ শুনে নায়ক চমকে ওঠে..."}}
     ]
     """
 
-    models_to_try = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.0-flash"]
+    # এক মডেল বন্ধ হলে বা লিমিট শেষ হলে অটো পরের মডেলে চলে যাবে
+    models_to_try = [
+        "gemini-3.8-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-3.1-flash-lite",
+        "gemini-4-hydrogen"
+    ]
+
     response = None
-
-    for attempt in range(12):
-        current_model = models_to_try[attempt % len(models_to_try)]
+    for model_name in models_to_try:
         try:
-            print(f"Generating auto-mood {selected_lang} script using {current_model} (Attempt {attempt+1}/12)...")
+            print(f"Generating script using {model_name}...")
             response = client.models.generate_content(
-                model=current_model,
-                contents=[video_file, prompt]
+                model=model_name,
+                contents=[uploaded_file, prompt]
             )
-            break
+            if response and response.text:
+                print(f"Success with {model_name}!")
+                break
         except Exception as e:
-            wait_sec = 15 + (attempt * 3)
-            print(f"Server busy ({e}), waiting {wait_sec}s before switching model...")
-            time.sleep(wait_sec)
+            print(f"Model {model_name} failed ({e}). Switching to next model...")
 
-    if response is None:
-        raise RuntimeError("Gemini models are temporarily overloaded. Please try again.")
+    try:
+        client.files.delete(name=uploaded_file.name)
+    except Exception:
+        pass
 
-    raw_text = response.text.strip().replace("```json", "").replace("```", "").strip()
+    if not response or not response.text:
+        raise RuntimeError("সবগুলো Gemini মডেল ব্যর্থ হয়েছে! API Key বা কোটা চেক করুন।")
+
+    raw_text = response.text.strip()
+    if raw_text.startswith("```"):
+        raw_text = raw_text.split("\n", 1)[-1]
+    if raw_text.endswith("```"):
+        raw_text = raw_text.rsplit("```", 1)[0]
+    raw_text = raw_text.strip()
+
+    scenes = json.loads(raw_text)
+    if not scenes or len(scenes) == 0:
+        raise ValueError("Generated script is empty!")
+
     with open("script.json", "w", encoding="utf-8") as f:
-        f.write(raw_text)
-    print("Auto-mood character-synced script generated successfully!")
+        json.dump(scenes, f, ensure_ascii=False, indent=2)
+
+    print(f"SUCCESS! Saved {len(scenes)} scenes to script.json")
 
 if __name__ == "__main__":
     generate_movie_script()
