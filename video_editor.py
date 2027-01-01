@@ -18,12 +18,15 @@ def get_duration(file_path):
     return float(val) if val else 0.0
 
 def time_to_sec(t_str):
-    parts = [float(p) for p in t_str.split(":")]
-    if len(parts) == 3:
-        return parts[0] * 3600 + parts[1] * 60 + parts[2]
-    elif len(parts) == 2:
-        return parts[0] * 60 + parts[1]
-    return parts[0]
+    try:
+        parts = [float(p) for p in str(t_str).split(":")]
+        if len(parts) == 3:
+            return parts[0] * 3600 + parts[1] * 60 + parts[2]
+        elif len(parts) == 2:
+            return parts[0] * 60 + parts[1]
+        return parts[0]
+    except Exception:
+        return 0.0
 
 def get_font_path():
     fonts = [
@@ -46,15 +49,15 @@ def create_samsung_boot_intro(channel_name="SKASH EXPLAINS", duration=3.5, mood=
     sub_font = ImageFont.truetype(font_path, 30) if font_path else ImageFont.load_default()
 
     if "horror" in mood:
-        bg_col, ring_col, particle_col = (8, 3, 6, 255), (235, 30, 45), (255, 85, 30, 190)
+        bg_col, ring_col, particle_col = (8, 3, 6, 255), (235, 30, 45), (255, 85, 30, 100)
     elif "comedy" in mood:
-        bg_col, ring_col, particle_col = (6, 10, 22, 255), (255, 195, 30), (100, 210, 255, 190)
+        bg_col, ring_col, particle_col = (6, 10, 22, 255), (255, 185, 30), (100, 210, 255, 190)
     else:
         bg_col, ring_col, particle_col = (4, 8, 18, 255), (45, 165, 255), (140, 220, 255, 190)
 
     sr = 44100
     with wave.open("clips/intro_sfx.wav", "w") as wf:
-        wf.setnchannels(1)
+        wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
         frames = bytearray()
@@ -71,7 +74,8 @@ def create_samsung_boot_intro(channel_name="SKASH EXPLAINS", duration=3.5, mood=
             sub_bass = math.sin(2 * math.pi * freq * t)
             shimmer = 0.22 * math.sin(2 * math.pi * 440.0 * t) * math.exp(-3.0 * abs(prog - 0.38))
             val = int(12500 * env * (sub_bass + shimmer))
-            frames.extend(struct.pack("<h", max(-32767, min(32767, val))))
+            clamped = max(-32767, min(32767, val))
+            frames.extend(struct.pack("<hh", clamped, clamped))
         wf.writeframes(frames)
 
     random.seed(42)
@@ -82,7 +86,8 @@ def create_samsung_boot_intro(channel_name="SKASH EXPLAINS", duration=3.5, mood=
         "-s", f"{w}x{h}", "-pix_fmt", "rgb24", "-r", str(fps),
         "-i", "-", "-i", "clips/intro_sfx.wav",
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "fast",
-        "-c:a", "aac", "-b:a", "192k", "-shortest", "clips/channel_intro.mp4"
+        "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+        "-shortest", "clips/channel_intro.mp4"
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
     for f_idx in range(total_frames):
@@ -101,11 +106,10 @@ def create_samsung_boot_intro(channel_name="SKASH EXPLAINS", duration=3.5, mood=
             sp = (prog - 0.25) / 0.60
             rad = int(80 + sp * 850)
             s_alpha = int(220 * (1.0 - sp))
-            dfx.ellipse([w//2 - rad, h//2 - rad//2, w//2 + rad, h//2 + rad//2], outline=(*ring_col, s_alpha), width=8)
+            dfx.ellipse([w // 2 - rad, h // 2 - rad // 2, w // 2 + rad, h // 2 + rad // 2], outline=(*ring_col, s_alpha), width=8)
 
         canvas = Image.alpha_composite(canvas, fx.filter(ImageFilter.GaussianBlur(radius=14)))
         canvas = Image.alpha_composite(canvas, fx)
-
         if prog >= 0.30:
             tp = min(1.0, (prog - 0.30) / 0.25)
             alpha = int(255 * tp)
@@ -141,7 +145,7 @@ def create_samsung_boot_intro(channel_name="SKASH EXPLAINS", duration=3.5, mood=
     proc.wait()
 
 def create_horror_bgm(duration_sec):
-    """পুরো ভিডিওর জন্য গা ছমছম করা ডার্ক হরর ড্রোন ও হার্টবিট মিউজিক"""
+    """পুরো ভিডিওর জন্য গা ছমছম করা ডার্ক হরর ড্রোন ও হান্টেড মিউজিক"""
     sr = 44100
     total = int(sr * (duration_sec + 2.0))
     creepy_notes = [130.81, 138.59, 196.00, 207.65, 123.47, 0.0]
@@ -149,7 +153,7 @@ def create_horror_bgm(duration_sec):
     beat_len = int(sr * 1.15)
 
     with wave.open("clips/horror_bgm.wav", "w") as wf:
-        wf.setnchannels(1)
+        wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
         frames = bytearray()
@@ -163,22 +167,25 @@ def create_horror_bgm(duration_sec):
             piano = 0.35 * math.sin(2 * math.pi * freq * t) * math.exp(-2.2 * n_pos) if freq > 0 else 0.0
             wind = 0.05 * random.uniform(-1.0, 1.0)
             val = int(1450 * (drone + hb + piano + wind))
-            frames.extend(struct.pack("<h", max(-32767, min(32767, val))))
+            clamped = max(-32767, min(32767, val))
+            frames.extend(struct.pack("<hh", clamped, clamped))
         wf.writeframes(frames)
 
 def render_single_scene(args):
     i, scene, total_movie_dur, total_scenes = args
     audio_path = f"audios/part_{i}.mp3"
     clip_path = f"clips/clip_{i}.mp4"
-    base_sec = time_to_sec(scene["start_time"])
+    base_sec = time_to_sec(scene.get("start_time", "00:00:00"))
     audio_dur = get_duration(audio_path)
+
     if audio_dur <= 0:
+        print(f"Warning: Audio missing or empty for scene {i+1} ({audio_path})")
         return None
 
-    print(f"Rendering Synced 1080p clip {i+1}/{total_scenes}...")
+    print(f"Rendering Synced 1080p Clip {i+1}/{total_scenes} (Start: {base_sec}s, Dur: {audio_dur:.2f}s)...")
     target_dur = audio_dur + 0.15
-    start_sec = max(0.0, min(base_sec, total_movie_dur - target_dur - 1.0))
-    zoom = random.choice(["1.10", "1.14", "1.18"])
+    start_sec = max(0.0, min(base_sec, max(0.0, total_movie_dur - target_dur - 1.0)))
+    zoom = random.choice(["1.08", "1.12", "1.15"])
 
     vf_filter = (
         f"hflip,scale=trunc(iw*{zoom}/2)*2:trunc(ih*{zoom}/2)*2,"
@@ -187,21 +194,36 @@ def render_single_scene(args):
         "eq=contrast=1.14:saturation=1.20:brightness=0.01:unsharp=5:5:0.8:5:5:0.0"
     )
 
-    subprocess.run([
+    cmd = [
         "ffmpeg", "-y", "-ss", str(start_sec), "-i", "movie.mp4",
         "-i", audio_path, "-t", str(target_dur),
-        "-vf", vf_filter, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-        "-c:a", "aac", "-b:a", "192k", "-map", "0:v:0", "-map", "1:a:0",
+        "-vf", vf_filter, "-r", "30", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+        "-map", "0:v:0", "-map", "1:a:0",
         "-shortest", clip_path
-    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    ]
+    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
-    return f"file 'clip_{i}.mp4'" if os.path.exists(clip_path) else None
+    if os.path.exists(clip_path) and get_duration(clip_path) > 0:
+        return f"file 'clip_{i}.mp4'"
+    else:
+        print(f"Error rendering scene {i+1}: {res.stderr[-300:]}")
+        return None
 
 def build_video():
+    if not os.path.exists("script.json"):
+        raise FileNotFoundError("script.json not found!")
+
     with open("script.json", "r", encoding="utf-8") as f:
         scenes = json.load(f)
+
     os.makedirs("clips", exist_ok=True)
     total_movie_dur = get_duration("movie.mp4")
+    print(f"Total Source Movie Duration: {total_movie_dur:.2f} seconds")
+
+    if total_movie_dur <= 0:
+        raise RuntimeError("movie.mp4 is missing or corrupted!")
 
     mood = scenes[0].get("mood", "thriller").lower() if scenes else "thriller"
     create_samsung_boot_intro("SKASH EXPLAINS", duration=3.5, mood=mood)
@@ -210,17 +232,25 @@ def build_video():
     tasks = [(i, scene, total_movie_dur, len(scenes)) for i, scene in enumerate(scenes)]
     with ThreadPoolExecutor(max_workers=4) as executor:
         results = list(executor.map(render_single_scene, tasks))
-    for res in results:
-        if res:
-            concat_list.append(res)
+        for res in results:
+            if res:
+                concat_list.append(res)
+
+    print(f"Total clips ready to merge: {len(concat_list)} (including intro)")
 
     with open("clips/concat.txt", "w") as f:
         f.write("\n".join(concat_list))
 
     print("Merging all synced clips...")
-    subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "clips/concat.txt", "-c", "copy", "clips/merged_raw.mp4"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run([
+        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "clips/concat.txt",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+        "clips/merged_raw.mp4"
+    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     merged_dur = get_duration("clips/merged_raw.mp4")
+    print(f"Merged Video Duration: {merged_dur:.2f} seconds")
     create_horror_bgm(merged_dur)
 
     print("Mixing Horror Background Music...")
@@ -231,7 +261,8 @@ def build_video():
         "final_movie_explained.mp4"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    print("100% Synced Thriller Movie Explained Video with Universal Brand Intro & Horror BGM is ready!")
+    final_dur = get_duration("final_movie_explained.mp4")
+    print(f"SUCCESS! Final Video Duration: {final_dur:.2f} seconds")
 
 if __name__ == "__main__":
     build_video()
