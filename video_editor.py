@@ -21,8 +21,19 @@ def time_to_sec(t_str):
         return parts[0] * 60 + parts[1]
     return parts[0]
 
+def get_font_path():
+    fonts = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
+    ]
+    for f in fonts:
+        if os.path.exists(f):
+            return f
+    return ""
+
 def create_pro_intro(total_movie_dur):
-    print("Creating Pro YouTuber Cinematic Animated Intro...")
+    print("Creating Pro YouTuber Colored Cinematic Animated Intro...")
 
     if os.path.exists("custom_intro.mp4"):
         subprocess.run([
@@ -49,7 +60,7 @@ def create_pro_intro(total_movie_dur):
             "scale=1920:1080:force_original_aspect_ratio=increase,"
             "crop=1920:1080,"
             "colorbalance=rs=-0.03:gs=0.01:bs=0.05,"
-            "eq=contrast=1.16:saturation=1.25:brightness=-0.16,"
+            "eq=contrast=1.16:saturation=1.25:brightness=-0.22,"
             "gblur=sigma=2.5,"
             "fade=t=in:st=0:d=0.15,fade=t=out:st=0.75:d=0.15"
         )
@@ -72,6 +83,9 @@ def create_pro_intro(total_movie_dur):
         "clips/intro_raw.mp4"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+    font_path = get_font_path()
+    font_opt = f"fontfile={font_path}:" if font_path else ""
+
     if os.path.exists("logo.png"):
         filter_complex = (
             "[1:v]scale=820:-1,format=rgba,"
@@ -90,11 +104,23 @@ def create_pro_intro(total_movie_dur):
             "-shortest", "clips/channel_intro.mp4"
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
+        vf_text = (
+            f"drawtext={font_opt}text='SKASH EXPLAINS':fontcolor=#FFD700:fontsize=118:"
+            "borderw=6:bordercolor=#B80000:shadowcolor=black@0.9:shadowx=6:shadowy=6:"
+            "box=1:boxcolor=black@0.55:boxborderw=28:"
+            "x=(w-text_w)/2:y=(h-text_h)/2-30:"
+            "alpha='if(lt(t,0.3),0,if(lt(t,0.9),(t-0.3)/0.6,if(lt(t,2.8),1,if(lt(t,3.4),(3.4-t)/0.6,0))))',"
+            f"drawtext={font_opt}text='CINEMATIC MOVIE STORYTELLING':fontcolor=#FFFFFF:fontsize=36:"
+            "borderw=3:bordercolor=#D90429:shadowcolor=black@0.85:shadowx=3:shadowy=3:"
+            "x=(w-text_w)/2:y=(h-text_h)/2+75:"
+            "alpha='if(lt(t,0.6),0,if(lt(t,1.1),(t-0.6)/0.5,if(lt(t,2.8),1,if(lt(t,3.4),(3.4-t)/0.6,0))))',"
+            "vignette=PI/4,fade=t=in:st=0:d=0.4,fade=t=out:st=3.1:d=0.5"
+        )
         subprocess.run([
             "ffmpeg", "-y", "-i", "clips/intro_raw.mp4",
             "-f", "lavfi", "-t", "3.6",
-            "-i", "sine=frequency=55:sample_rate=44100,afade=t=in:ss=0:d=0.15,afade=t=out:st=2.8:d=0.8,volume=0.45",
-            "-vf", "vignette=PI/4,fade=t=in:st=0:d=0.4,fade=t=out:st=3.1:d=0.5",
+            "-i", "sine=frequency=52:sample_rate=44100,afade=t=in:ss=0:d=0.2,afade=t=out:st=2.6:d=1.0,volume=0.55",
+            "-vf", vf_text,
             "-map", "0:v:0", "-map", "1:a:0",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
             "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
@@ -218,18 +244,6 @@ def build_video():
         "temp_final.mp4"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    if os.path.exists("logo.png"):
-        subprocess.run([
-            "ffmpeg", "-y", "-i", "temp_final.mp4", "-i", "logo.png",
-            "-filter_complex", "[1:v]scale=150:-1,format=rgba,colorchannelmixer=aa=0.80[wm];[0:v][wm]overlay=W-w-35:35",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-            "-c:a", "copy",
-            "final_movie_explained.mp4"
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    else:
-        os.replace("temp_final.mp4", "final_movie_explained.mp4")
+    font_path = get_font_path()
+    font_opt = f"fontfile={font_path}:" if font_path else ""
 
-    print("100% Copyright-Safe Pro Movie Explainer Video is ready!")
-
-if __name__ == "__main__":
-    build_video()
