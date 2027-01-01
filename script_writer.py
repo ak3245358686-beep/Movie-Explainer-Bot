@@ -25,13 +25,13 @@ def generate_movie_script():
 
     if selected_lang == "English":
         intro_line = "Hey guys, welcome back to Skash Explains! Today we are diving into a gripping story that will keep you hooked till the very last second."
-        lang_instruction = "You are a top YouTube movie explainer for 'Skash Explains'. Narrate with emotion, suspense, and clarity."
+        lang_instruction = "You are a top YouTube movie explainer for 'Skash Explains'. Match the exact genre mood (spooky for horror, lively for comedy, intense for thriller)."
     elif selected_lang == "Hindi":
-        intro_line = "हेलो दोस्तों, स्वागत है आपका Skash Explains में! आज हम एक ऐसी सस्पेंस से भरी कहानी जानने जा रहे हैं जो आपके होश उड़ा देगी।"
-        lang_instruction = "तुम 'Skash Explains' चैनल के एक लोकप्रिय यूट्यूबर हो। सस्पेंस बनाए रखते हुए बेहद दिलचस्प हिंदी में कहानी सुनाओ।"
+        intro_line = "हेलो दोस्तों, स्वागत है आपका Skash Explains में! आज हम एक ऐसी कहानी जानने जा रहे हैं जो आपके होश उड़ा देगी।"
+        lang_instruction = "तुम 'Skash Explains' चैनल के एक लोकप्रिय यूट्यूबर हो। फिल्म के मूड (हॉरर, कॉमेडी या थ्रिलर) के अनुसार बेहद दिलचस्प हिंदी में कहानी सुनाओ।"
     else:
-        intro_line = "হ্যালো বন্ধুরা, স্বাগতম আপনাদের প্রিয় চ্যানেল Skash Explains-এ! আজকে আমরা এমন একটি টানটান উত্তেজনার মুভি নিয়ে কথা বলতে যাচ্ছি, যার পরতে পরতে লুকিয়ে আছে রহস্য।"
-        lang_instruction = "তুমি 'Skash Explains' চ্যানেলের একজন জনপ্রিয় ইউটিউব মুভি এক্সপ্লেইনার। দর্শকদের সাথে গল্প করার মতো সহজ, আবেগপূর্ণ এবং সাসপেন্সভরা বাংলায় মুভিটি ব্যাখ্যা করো।"
+        intro_line = "হ্যালো বন্ধুরা, স্বাগতম আপনাদের প্রিয় চ্যানেল Skash Explains-এ! আজকে আমরা এমন একটি অসাধারণ মুভি নিয়ে কথা বলতে যাচ্ছি, যার পরতে পরতে লুকিয়ে আছে চমক।"
+        lang_instruction = "তুমি 'Skash Explains' চ্যানেলের একজন জনপ্রিয় ইউটিউব মুভি এক্সপ্লেইনার। মুভির ধরন অনুযায়ী (হরর হলে গা ছমছমে ও রহস্যময়, কমেডি হলে মজার ও প্রাণবন্ত, আর অ্যাকশন/থ্রিলার হলে টানটান উত্তেজনার ভাষায়) সহজ ও আবেগপূর্ণ বাংলায় গল্পটি বলো।"
 
     prompt = f"""
     {lang_instruction}
@@ -39,16 +39,17 @@ def generate_movie_script():
 
     অত্যন্ত গুরুত্বপূর্ণ নিয়মাবলি (একটিও বাদ দেওয়া যাবে না):
     ১. আউটপুট শুধুমাত্র একটি ভ্যালিড JSON লিস্ট ফরম্যাটে দিবে। কোনো বাড়তি কথা বা মার্কডাউন লিখবে না।
-    ২. মুভির একদম শুরুর টাইটেল/ক্রেডিট সিন এবং শেষের ক্রেডিট সিন সম্পূর্ণ বাদ দিবে।
-    ৩. **সাসপেন্স ও স্পয়লার নিয়ম:** মুভির আসল ভিলেন বা চোরের মুখোশ যদি শেষে উন্মোচিত হয়, তবে শুরুর দিকে তার আসল পরিচয় একদমই বলবে না! দর্শক যেন সাসপেন্সে থাকে। ইন্ট্রোতেও কোনো স্পয়লার দৃশ্য ব্যবহার করবে না।
-    ৪. **প্রথম দৃশ্য (Scene 1 - Hook & Intro):** মুভির শুরুর দিকের রহস্যময় বা উত্তেজনাকর একটি দৃশ্য (স্পয়লার ছাড়া) দেখিয়ে ২ লাইনে কৌতূহল তৈরি করবে এবং সাথে বলবে: "{intro_line}"।
-    ৫. **ক্যারেক্টার ও দৃশ্যের মিল:** তুমি যখন যে চরিত্র (Character) বা ঘটনা নিয়ে কথা বলবে, `start_time` ("HH:MM:SS") অবশ্যই ভিডিওর ঠিক সেই সেকেন্ডে হতে হবে যেখানে ওই চরিত্রটিকে স্পষ্ট দেখা যাচ্ছে বা ওই ঘটনাটি ঘটছে।
-    ৬. ২য় দৃশ্য থেকে শেষ পর্যন্ত পুরো গল্পটি ধারাবাহিকভাবে ও সুন্দরভাবে শেষ করার জন্য মোট ৪৫ থেকে ৫০টি সিন (Scenes) তৈরি করবে। প্রতিটি `narration` ৩-৪টি পূর্ণ বাক্যে (প্রায় ৪০-৫০ শব্দ) হবে।
+    ২. মুভির ধরন বুঝে প্রতিটি অবজেক্টে `"mood"` ফিল্ড রাখবে, যার মান হবে শুধুমাত্র `"horror"`, `"comedy"`, অথবা `"thriller"` এর মধ্যে যেকোনো একটি।
+    ৩. মুভির একদম শুরুর টাইটেল/ক্রেডিট সিন এবং শেষের ক্রেডিট সিন সম্পূর্ণ বাদ দিবে।
+    ৪. **সাসপেন্স ও স্পয়লার নিয়ম:** মুভির আসল ভিলেন বা রহস্য যদি শেষে উন্মোচিত হয়, তবে শুরুর দিকে তা একদমই বলবে না! দর্শক যেন সাসপেন্সে থাকে।
+    ৫. **প্রথম দৃশ্য (Scene 1 - Hook & Intro):** মুভির শুরুর দিকের আকর্ষণীয় একটি দৃশ্য (স্পয়লার ছাড়া) দেখিয়ে ২ লাইনে কৌতূহল তৈরি করবে এবং সাথে বলবে: "{intro_line}"।
+    ৬. **ক্যারেক্টার ও দৃশ্যের মিল:** তুমি যখন যে চরিত্র বা ঘটনা নিয়ে কথা বলবে, `start_time` ("HH:MM:SS") অবশ্যই ভিডিওর ঠিক সেই সেকেন্ডে হতে হবে যেখানে ওই চরিত্র বা ঘটনাটি ঘটছে।
+    ৭. ২য় দৃশ্য থেকে শেষ পর্যন্ত পুরো গল্পটি ধারাবাহিকভাবে শেষ করার জন্য মোট ৪৫ থেকে ৫০টি সিন (Scenes) তৈরি করবে। প্রতিটি `narration` ৩-৪টি পূর্ণ বাক্যে (প্রায় ৪০-৫০ শব্দ) হবে।
 
     JSON ফরম্যাট উদাহরণ:
     [
-      {{"start_time": "00:05:12", "narration": "একটি নির্জন রাতে হঠাৎ ঘটে যায় এক অবিশ্বাস্য ঘটনা, যা বদলে দেয় সবার জীবন! {intro_line}"}},
-      {{"start_time": "00:02:15", "narration": "সিনেমার শুরুতেই আমরা দেখতে পাই আমাদের গল্পের প্রধান চরিত্র আরিয়ানকে, যে..."}}
+      {{"start_time": "00:05:12", "mood": "horror", "narration": "একটি নির্জন রাতে হঠাৎ ঘটে যায় এক অবিশ্বাস্য ঘটনা... {intro_line}"}},
+      {{"start_time": "00:02:15", "mood": "horror", "narration": "সিনেমার শুরুতেই আমরা দেখতে পাই..."}}
     ]
     """
 
@@ -58,7 +59,7 @@ def generate_movie_script():
     for attempt in range(12):
         current_model = models_to_try[attempt % len(models_to_try)]
         try:
-            print(f"Generating spoiler-free {selected_lang} script using {current_model} (Attempt {attempt+1}/12)...")
+            print(f"Generating auto-mood {selected_lang} script using {current_model} (Attempt {attempt+1}/12)...")
             response = client.models.generate_content(
                 model=current_model,
                 contents=[video_file, prompt]
@@ -75,7 +76,7 @@ def generate_movie_script():
     raw_text = response.text.strip().replace("```json", "").replace("```", "").strip()
     with open("script.json", "w", encoding="utf-8") as f:
         f.write(raw_text)
-    print("Spoiler-free character-synced script generated successfully!")
+    print("Auto-mood character-synced script generated successfully!")
 
 if __name__ == "__main__":
     generate_movie_script()
