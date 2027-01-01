@@ -190,26 +190,27 @@ def render_single_scene(args):
         sub_path = f"clips/sub_{i}_{sub_idx}.mp4"
 
         speed = random.choice(["0.95", "0.96"])
-        zoom = random.choice(["1.12", "1.16", "1.20"])
         vf_filter = (
-            f"setpts={speed}*PTS,hflip,"
-            f"scale=trunc(iw*{zoom}/2)*2:trunc(ih*{zoom}/2)*2,"
-            "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,"
+            f"format=yuv420p,setpts={speed}*PTS,hflip,"
+            "scale=2160:1216:force_original_aspect_ratio=increase,crop=1920:1080,"
             "fade=t=in:st=0:d=0.06:color=white,"
             "colorbalance=rs=-0.04:gs=0.03:bs=0.04:rm=0.02:gm=0.02,"
-            "eq=contrast=1.16:saturation=1.24:brightness=0.01:unsharp=5:5:0.9:5:5:0.0"
+            "eq=contrast=1.16:saturation=1.24:brightness=0.01"
         )
 
-        subprocess.run([
+        res = subprocess.run([
             "ffmpeg", "-y", "-ss", str(safe_start), "-i", "movie.mp4",
             "-t", str(seg_dur), "-an",
             "-vf", vf_filter, "-r", "30", "-pix_fmt", "yuv420p",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
             sub_path
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
         if os.path.exists(sub_path) and get_duration(sub_path) > 0:
             sub_clips.append(f"file 'sub_{i}_{sub_idx}.mp4'")
+        else:
+            if i == 0 and sub_idx == 0:
+                print(f"FFmpeg Error Sample: {res.stderr[-300:]}")
 
         remaining -= seg_dur
         curr_time += seg_dur + 1.5
@@ -245,7 +246,7 @@ def build_video():
     concat_list = ["file 'channel_intro.mp4'"]
 
     tasks = [(i, scene, total_movie_dur, len(scenes)) for i, scene in enumerate(scenes)]
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with ThreadPoolExecutor(max_workers=2) as executor:
         for res in executor.map(render_single_scene, tasks):
             if res:
                 concat_list.append(res)
