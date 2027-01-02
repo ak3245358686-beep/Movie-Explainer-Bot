@@ -201,8 +201,8 @@ def render_single_scene(args):
     if audio_dur <= 0:
         return None
 
-    target_dur = audio_dur + 0.08
-    source_cut = target_dur * 0.82
+    target_dur = audio_dur + 0.45
+    source_cut = target_dur * 0.90
     safe_start = max(0.0, min(base_sec, max(0.0, total_movie_dur - source_cut - 1.0)))
     temp_v = f"clips/temp_v_{i}.mp4"
 
