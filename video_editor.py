@@ -189,13 +189,14 @@ def render_single_scene(args):
         sub_path = f"clips/sub_{i}_{sub_idx}.mp4"
 
         speed = random.choice(["0.93", "0.94", "1.06"])
-        angle = random.choice(["0.035", "-0.035"])
         vf_filter = (
             f"format=yuv420p,setpts={speed}*PTS,hflip,"
-            f"rotate={angle}:fillcolor=black,"
-            "scale=2280:1282:force_original_aspect_ratio=increase,crop=1920:1080,"
             "colorbalance=rs=-0.05:gs=0.04:bs=0.05:rm=0.03:gm=-0.02,"
-            "eq=contrast=1.18:saturation=1.26:brightness=0.02"
+            "eq=contrast=1.18:saturation=1.26:brightness=0.02,"
+            "split[main][bg];"
+            "[bg]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,boxblur=25:5[bg_blur];"
+            "[main]scale=1728:972:force_original_aspect_ratio=decrease[fg];"
+            "[bg_blur][fg]overlay=(W-w)/2:(H-h)/2"
         )
 
         subprocess.run([
@@ -278,7 +279,7 @@ def build_video():
     with open("clips/concat.txt", "w") as f:
         f.write("\n".join(concat_list))
 
-    print("Merging all smooth 1.4s anti-block 1080p clips...")
+    print("Merging all smooth 1.4s blurred-frame 1080p clips...")
     subprocess.run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "clips/concat.txt",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
