@@ -2,13 +2,29 @@ import asyncio
 import json
 import os
 import re
+import subprocess
 import edge_tts
 from gtts import gTTS
 
-def clean_text(text):
-    # বাংলা, হিন্দি, ইংরেজি অক্ষর, সংখ্যা ও সাধারণ বিরামচিহ্ন ছাড়া অপ্রয়োজনীয় সিম্বল/ইমোজি বাদ দেবে
+def clean_and_humanize_text(text):
+    # অপ্রয়োজনীয় সিম্বল বাদ দেওয়া
     cleaned = re.sub(r'[^\u0980-\u09FF\u0900-\u097Fa-zA-Z0-9\s.,!?।\'"-]', '', text)
-    return cleaned.strip()
+    # বাংলা দাঁড়ি ও কমার পর সামান্য বিরতির (pause) জন্য স্পেস সমন্বয়
+    cleaned = cleaned.replace("।", "। ").replace(",", ", ")
+    return re.sub(r'\s+', ' ', cleaned).strip()
+
+def enhance_voice_studio_quality(raw_path, final_path):
+    """ভয়েসে দামি মাইক্রোফোনের মতো ভারী বেস (Bass) এবং ক্লিয়ারিটি যোগ করে"""
+    cmd = [
+        "ffmpeg", "-y", "-i", raw_path,
+        "-af", "highpass=f=80,lowpass=f=12000,equalizer=f=120:t=q:w=1:g=4,acompressor=threshold=-18dB:ratio=3:attack=5:release=50",
+        "-c:a", "libmp3lame", "-b:a", "192k", final_path
+    ]
+    res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if res.returncode == 0 and os.path.exists(final_path):
+        os.remove(raw_path)
+    else:
+        os.replace(raw_path, final_path)
 
 async def generate_voiceovers():
     with open("script.json", "r", encoding="utf-8") as f:
@@ -17,65 +33,59 @@ async def generate_voiceovers():
     target_lang = os.environ.get("TARGET_LANGUAGE", "Bengali").lower()
     os.makedirs("audios", exist_ok=True)
 
-    # ভাষা অনুযায়ী ভয়েস ও গুগল টিটিএস ল্যাঙ্গুয়েজ কোড নির্বাচন
     if "hindi" in target_lang:
-        voice = "hi-IN-MadhurNeural"
-        gtts_lang = "hi"
+        voice, gtts_lang = "hi-IN-MadhurNeural", "hi"
     elif "english" in target_lang:
-        voice = "en-US-ChristopherNeural"
-        gtts_lang = "en"
+        voice, gtts_lang = "en-US-ChristopherNeural", "en"
     else:
-        voice = "bn-BD-PradeepNeural"
-        gtts_lang = "bn"
+        voice, gtts_lang = "bn-BD-PradeepNeural", "bn"
 
-    print(f"Generating High-Energy Cinematic Voiceover ({voice})...")
+    print(f"Generating Studio-Grade Cinematic Voiceover ({voice})...")
 
     for i, scene in enumerate(scenes):
         raw_text = scene.get("narration", "").strip()
-        text = clean_text(raw_text)
+        text = clean_and_humanize_text(raw_text)
         mood = scene.get("mood", "epic").lower()
+        
+        temp_path = f"audios/temp_{i}.mp3"
         out_path = f"audios/part_{i}.mp3"
 
         if not text:
             continue
 
-        # মুড অনুযায়ী কণ্ঠের গতি ও গাম্ভীর্য পরিবর্তন
+        # মানুষের মতো স্বাভাবিক গতি ও গাম্ভীর্য
         if mood in ["epic", "action"]:
-            rate = "+8%"
-            pitch = "-2Hz"
+            rate, pitch = "+5%", "-2Hz"
         elif mood in ["horror", "suspense", "thriller"]:
-            rate = "+2%"
-            pitch = "-3Hz"
+            rate, pitch = "+1%", "-4Hz"
         else:
-            rate = "+4%"
-            pitch = "+0Hz"
+            rate, pitch = "+3%", "-1Hz"
 
         success = False
-
-        # ১ম চেষ্টা: edge-tts (সর্বোচ্চ ৩ বার চেষ্টা করবে)
         for attempt in range(3):
             try:
                 communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
-                await communicate.save(out_path)
-                if os.path.exists(out_path) and os.path.getsize(out_path) > 0:
+                await communicate.save(temp_path)
+                if os.path.exists(temp_path) and os.path.getsize(temp_path) > 0:
                     success = True
                     break
             except Exception as e:
-                print(f"Scene {i+1} edge-tts attempt {attempt+1} failed: {e}")
+                print(f"Scene {i+1} attempt {attempt+1} failed: {e}")
                 await asyncio.sleep(2)
 
-        # ২য় চেষ্টা (ব্যাকআপ): edge-tts ব্লক থাকলে বা ফেইল করলে gTTS ব্যবহার করবে
         if not success:
-            print(f"Switching to gTTS backup for scene {i+1}...")
             try:
                 tts = gTTS(text=text, lang=gtts_lang)
-                tts.save(out_path)
+                tts.save(temp_path)
                 success = True
             except Exception as e:
-                print(f"Scene {i+1} gTTS backup also failed: {e}")
+                print(f"Scene {i+1} gTTS backup failed: {e}")
+
+        if success:
+            enhance_voice_studio_quality(temp_path, out_path)
 
         if (i + 1) % 15 == 0 or (i + 1) == len(scenes):
-            print(f"Voice progress: {i+1}/{len(scenes)} clips ready")
+            print(f"Studio Voice progress: {i+1}/{len(scenes)} clips ready")
 
 if __name__ == "__main__":
     asyncio.run(generate_voiceovers())
