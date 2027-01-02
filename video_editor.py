@@ -140,6 +140,7 @@ def create_doomsday_epic_intro(channel_name="SKASH EXPLAINS", duration=3.5):
 
     proc.stdin.close()
     proc.wait()
+
 def create_epic_action_bgm(duration_sec):
     sr = 44100
     total = int(sr * (duration_sec + 2.0))
@@ -164,7 +165,6 @@ def create_epic_action_bgm(duration_sec):
             clamped = max(-32767, min(32767, val))
             frames.extend(struct.pack("<hh", clamped, clamped))
         wf.writeframes(frames)
-
 def render_single_scene(args):
     i, scene, total_movie_dur, total_scenes = args
     audio_path = f"audios/part_{i}.mp3"
@@ -176,15 +176,18 @@ def render_single_scene(args):
         return None
 
     target_dur = audio_dur + 0.12
-    max_clip_len = 2.5
-    sub_clips = []
+    max_clip_len = 2.2
+    fade_dur = 0.25
+    sub_paths = []
+    sub_durs = []
     remaining = target_dur
     curr_time = base_sec
     sub_idx = 0
 
     while remaining > 0.1:
         seg_dur = min(max_clip_len, remaining)
-        safe_start = max(0.0, min(curr_time, max(0.0, total_movie_dur - seg_dur - 1.0)))
+        actual_cut = seg_dur + (fade_dur if sub_idx > 0 else 0.0)
+        safe_start = max(0.0, min(curr_time, max(0.0, total_movie_dur - actual_cut - 1.0)))
         sub_path = f"clips/sub_{i}_{sub_idx}.mp4"
 
         speed = random.choice(["0.95", "0.96"])
@@ -195,37 +198,60 @@ def render_single_scene(args):
             "eq=contrast=1.16:saturation=1.24:brightness=0.01"
         )
 
-        res = subprocess.run([
+        subprocess.run([
             "ffmpeg", "-y", "-ss", str(safe_start), "-i", "movie.mp4",
-            "-t", str(seg_dur), "-an",
+            "-t", str(actual_cut), "-an",
             "-vf", vf_filter, "-r", "30", "-pix_fmt", "yuv420p",
             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
             sub_path
-        ], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-        if os.path.exists(sub_path) and get_duration(sub_path) > 0:
-            sub_clips.append(f"file 'sub_{i}_{sub_idx}.mp4'")
-        else:
-            if i == 0 and sub_idx == 0:
-                print(f"FFmpeg Error Sample: {res.stderr[-300:]}")
+        dur_created = get_duration(sub_path)
+        if os.path.exists(sub_path) and dur_created > 0.3:
+            sub_paths.append(sub_path)
+            sub_durs.append(dur_created)
 
         remaining -= seg_dur
         curr_time += seg_dur + 1.5
         sub_idx += 1
 
-    if not sub_clips:
+    if not sub_paths:
         return None
 
-    sub_list_path = f"clips/sublist_{i}.txt"
-    with open(sub_list_path, "w") as f:
-        f.write("\n".join(sub_clips))
+    if len(sub_paths) == 1:
+        subprocess.run([
+            "ffmpeg", "-y", "-i", sub_paths[0], "-i", audio_path,
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+            "-map", "0:v:0", "-map", "1:a:0", "-shortest", clip_path
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        inputs = []
+        for sp in sub_paths:
+            inputs.extend(["-i", sp])
+        inputs.extend(["-i", audio_path])
 
-    subprocess.run([
-        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", sub_list_path,
-        "-i", audio_path,
-        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
-        "-map", "0:v:0", "-map", "1:a:0", "-shortest", clip_path
-    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        filter_parts = []
+        curr_offset = sub_durs[0] - fade_dur
+        last_v = "[0:v]"
+        for idx in range(1, len(sub_paths)):
+            out_v = f"[v{idx}]"
+            offset_val = max(0.1, round(curr_offset, 3))
+            filter_parts.append(f"{last_v}[{idx}:v]xfade=transition=fade:duration={fade_dur}:offset={offset_val}{out_v}")
+            last_v = out_v
+            curr_offset += (sub_durs[idx] - fade_dur)
+
+        filter_complex = ";".join(filter_parts)
+        audio_input_idx = len(sub_paths)
+
+        cmd = [
+            "ffmpeg", "-y", *inputs,
+            "-filter_complex", filter_complex,
+            "-map", last_v, "-map", f"{audio_input_idx}:a:0",
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "22", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+            "-shortest", clip_path
+        ]
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     if os.path.exists(clip_path) and get_duration(clip_path) > 0:
         return f"file 'clip_{i}.mp4'"
@@ -252,7 +278,7 @@ def build_video():
     with open("clips/concat.txt", "w") as f:
         f.write("\n".join(concat_list))
 
-    print("Merging all CapCut-style 2.5s pro 1080p clips...")
+    print("Merging all smooth 2.2s pro 1080p clips...")
     subprocess.run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "clips/concat.txt",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
