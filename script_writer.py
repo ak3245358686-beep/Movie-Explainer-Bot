@@ -3,11 +3,12 @@ import time
 import json
 import subprocess
 from google import genai
+from google.genai import types
 
 def create_lightweight_preview(input_movie="movie.mp4", output_preview="movie_preview.mp4"):
     if not os.path.exists(input_movie):
         raise FileNotFoundError(f"{input_movie} পাওয়া যায়নি!")
-        
+
     print("Creating 1-FPS lightweight preview for Gemini analysis...")
     cmd = [
         "ffmpeg", "-y", "-i", input_movie,
@@ -40,19 +41,18 @@ def generate_movie_script():
         raise RuntimeError(f"Video upload failed: {uploaded_file.state.name}")
 
     prompt = f"""
-    You are a master cinematic movie storyteller (famous for thrilling superhero, sci-fi, and action movie explanations).
-    Watch this entire movie from start to end and write a gripping, high-energy, scene-by-scene explanation script in natural, dramatic {target_lang}.
+    You are a master cinematic movie storyteller (famous for thrilling, engaging, and emotional movie explanations on YouTube).
+    Watch this entire movie from start to end and write a gripping, high-retention 14-minute storytelling script in natural {target_lang}.
 
     STRICT RULES:
     1. Return ONLY a valid JSON array of objects.
-    2. Create 75 to 95 chronological scenes covering the entire movie in full detail (so the final video becomes 15 to 20 minutes long).
+    2. Create 135 to 145 chronological scenes covering the entire movie from opening scene to post-credit/ending scene so the final video reaches 14 minutes.
     3. Each object must have exact keys:
-       - "start_time": exact timestamp in "HH:MM:SS" format where the scene occurs.
-       - "mood": one of ["epic", "action", "thriller", "suspense", "emotional", "horror"].
-       - "narration": gripping, fast-paced storytelling voiceover in {target_lang} (3 to 4 impactful sentences per scene).
+       - "start_time": exact timestamp in "HH:MM:SS" format where the scene happens in the movie.
+       - "mood": one of ["epic", "action", "thriller", "suspense", "emotional", "calm"].
+       - "narration": gripping, fast-paced storytelling voiceover in {target_lang} (16 to 22 words per scene, full of drama, emotion, and clear plot explanation without boring filler).
     """
 
-    # পূর্ণাঙ্গ মাল্টি-মডেল ব্যাকআপ চেইন (একটি বন্ধ হলে বা কোটা শেষ হলে অটো পরেরটিতে যাবে)
     models_to_try = [
         "gemini-3.8-flash",
         "gemini-3.5-flash",
@@ -66,17 +66,20 @@ def generate_movie_script():
     response = None
     for model_name in models_to_try:
         try:
-            print(f"Generating script using {model_name}...")
+            print(f"Generating 14-minute script using {model_name}...")
             response = client.models.generate_content(
                 model=model_name,
                 contents=[uploaded_file, prompt],
-                config={"response_mime_type": "application/json"}
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    max_output_tokens=65536
+                )
             )
             if response and response.text:
                 print(f"SUCCESS! Script generated with {model_name}")
                 break
         except Exception as e:
-            print(f"Model {model_name} unavailable ({e}). Switching to backup model...")
+            print(f"Model {model_name} unavailable ({e}). Switching to backup...")
 
     try:
         client.files.delete(name=uploaded_file.name)
@@ -84,7 +87,7 @@ def generate_movie_script():
         pass
 
     if not response or not response.text:
-        raise RuntimeError("সবগুলো ব্যাকআপ Gemini মডেল ব্যর্থ হয়েছে! API Key বা কোটা চেক করুন।")
+        raise RuntimeError("সবগুলো ব্যাকআপ Gemini মডেল ব্যর্থ হয়েছে! API Key চেক করুন।")
 
     scenes = json.loads(response.text.strip())
     if not scenes:
