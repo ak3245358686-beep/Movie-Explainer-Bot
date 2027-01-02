@@ -1,2 +1,6 @@
+gdown
+google-genai
 edge-tts>=7.0.0
 gTTS
+Pillow
+numpy
