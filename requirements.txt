@@ -1,5 +1,2 @@
-gdown
-google-genai
-edge-tts
-Pillow
-numpy
+edge-tts>=7.0.0
+gTTS
