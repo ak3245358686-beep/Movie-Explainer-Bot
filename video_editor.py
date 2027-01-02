@@ -69,7 +69,7 @@ def create_doomsday_epic_intro(channel_name="SKASH EXPLAINS", duration=3.5):
                 freq = 110 * math.exp(-1.5 * dp) + 42
                 env = math.exp(-1.2 * dp)
             brass = math.sin(2 * math.pi * freq * t) + 0.4 * math.sin(2 * math.pi * (freq * 1.5) * t)
-            val = int(13000 * env * brass)
+            val = int(11000 * env * brass)
             clamped = max(-32767, min(32767, val))
             frames.extend(struct.pack("<hh", clamped, clamped))
         wf.writeframes(frames)
@@ -142,11 +142,11 @@ def create_doomsday_epic_intro(channel_name="SKASH EXPLAINS", duration=3.5):
     proc.wait()
 
 def create_epic_action_bgm(duration_sec):
+    """বিরক্তিকর শব্দ ছাড়া স্মুথ এবং সফট ব্যাকগ্রাউন্ড মিউজিক"""
     sr = 44100
     total = int(sr * (duration_sec + 2.0))
     epic_notes = [110.00, 130.81, 146.83, 164.81, 130.81, 98.00]
-    note_len = int(sr * 1.3)
-    beat_len = int(sr * 0.70)
+    note_len = int(sr * 1.5)
 
     with wave.open("clips/epic_bgm.wav", "w") as wf:
         wf.setnchannels(2)
@@ -155,13 +155,11 @@ def create_epic_action_bgm(duration_sec):
         frames = bytearray()
         for i in range(total):
             t = i / sr
-            bass_drone = 0.50 * math.sin(2 * math.pi * 55.0 * t) + 0.25 * math.sin(2 * math.pi * 82.41 * t)
-            b_pos = (i % beat_len) / sr
-            war_drum = 0.85 * math.sin(2 * math.pi * 52.0 * b_pos) * math.exp(-15.0 * b_pos) if b_pos < 0.14 else 0.0
+            pad_drone = 0.25 * math.sin(2 * math.pi * 65.41 * t) + 0.15 * math.sin(2 * math.pi * 98.00 * t)
             freq = epic_notes[(i // note_len) % len(epic_notes)]
             n_pos = (i % note_len) / sr
-            synth = 0.35 * math.sin(2 * math.pi * freq * t) * math.exp(-1.8 * n_pos)
-            val = int(1420 * (bass_drone + war_drum + synth))
+            melody = 0.30 * math.sin(2 * math.pi * freq * t) * math.exp(-1.5 * n_pos)
+            val = int(950 * (pad_drone + melody))
             clamped = max(-32767, min(32767, val))
             frames.extend(struct.pack("<hh", clamped, clamped))
         wf.writeframes(frames)
@@ -176,8 +174,8 @@ def render_single_scene(args):
         return None
 
     target_dur = audio_dur + 0.12
-    max_clip_len = 2.2
-    fade_dur = 0.25
+    max_clip_len = 1.4
+    fade_dur = 0.20
     sub_paths = []
     sub_durs = []
     remaining = target_dur
@@ -190,12 +188,14 @@ def render_single_scene(args):
         safe_start = max(0.0, min(curr_time, max(0.0, total_movie_dur - actual_cut - 1.0)))
         sub_path = f"clips/sub_{i}_{sub_idx}.mp4"
 
-        speed = random.choice(["0.95", "0.96"])
+        speed = random.choice(["0.93", "0.94", "1.06"])
+        angle = random.choice(["0.035", "-0.035"])
         vf_filter = (
             f"format=yuv420p,setpts={speed}*PTS,hflip,"
-            "scale=2160:1216:force_original_aspect_ratio=increase,crop=1920:1080,"
-            "colorbalance=rs=-0.04:gs=0.03:bs=0.04:rm=0.02:gm=0.02,"
-            "eq=contrast=1.16:saturation=1.24:brightness=0.01"
+            f"rotate={angle}:fillcolor=black,"
+            "scale=2280:1282:force_original_aspect_ratio=increase,crop=1920:1080,"
+            "colorbalance=rs=-0.05:gs=0.04:bs=0.05:rm=0.03:gm=-0.02,"
+            "eq=contrast=1.18:saturation=1.26:brightness=0.02"
         )
 
         subprocess.run([
@@ -212,7 +212,7 @@ def render_single_scene(args):
             sub_durs.append(dur_created)
 
         remaining -= seg_dur
-        curr_time += seg_dur + 1.5
+        curr_time += seg_dur + 2.2
         sub_idx += 1
 
     if not sub_paths:
@@ -278,7 +278,7 @@ def build_video():
     with open("clips/concat.txt", "w") as f:
         f.write("\n".join(concat_list))
 
-    print("Merging all smooth 2.2s pro 1080p clips...")
+    print("Merging all smooth 1.4s anti-block 1080p clips...")
     subprocess.run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "clips/concat.txt",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
@@ -289,10 +289,13 @@ def build_video():
     merged_dur = get_duration("clips/merged_raw.mp4")
     create_epic_action_bgm(merged_dur)
 
-    print("Mixing Epic Doomsday Background Score...")
+    print("Mixing Clean Voice & Smooth Background Score...")
     subprocess.run([
         "ffmpeg", "-y", "-i", "clips/merged_raw.mp4", "-i", "clips/epic_bgm.wav",
-        "-filter_complex", "[1:a]adelay=3500|3500,volume=0.80[bgm];[0:a][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+        "-filter_complex",
+        "[0:a]aresample=44100,dynaudnorm=f=150:g=15[voice];"
+        "[1:a]adelay=3500|3500,volume=0.18[bgm];"
+        "[voice][bgm]amix=inputs=2:duration=first:normalize=0[aout]",
         "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
         "final_movie_explained.mp4"
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
