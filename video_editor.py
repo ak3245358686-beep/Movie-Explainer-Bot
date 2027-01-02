@@ -140,7 +140,6 @@ def create_doomsday_epic_intro(channel_name="SKASH EXPLAINS", duration=3.5):
 
     proc.stdin.close()
     proc.wait()
-
 def create_epic_action_bgm(duration_sec):
     sr = 44100
     total = int(sr * (duration_sec + 2.0))
@@ -177,7 +176,7 @@ def render_single_scene(args):
         return None
 
     target_dur = audio_dur + 0.12
-    max_clip_len = 2.2
+    max_clip_len = 2.5
     sub_clips = []
     remaining = target_dur
     curr_time = base_sec
@@ -192,7 +191,6 @@ def render_single_scene(args):
         vf_filter = (
             f"format=yuv420p,setpts={speed}*PTS,hflip,"
             "scale=2160:1216:force_original_aspect_ratio=increase,crop=1920:1080,"
-            "fade=t=in:st=0:d=0.06:color=white,"
             "colorbalance=rs=-0.04:gs=0.03:bs=0.04:rm=0.02:gm=0.02,"
             "eq=contrast=1.16:saturation=1.24:brightness=0.01"
         )
@@ -254,7 +252,7 @@ def build_video():
     with open("clips/concat.txt", "w") as f:
         f.write("\n".join(concat_list))
 
-    print("Merging all CapCut-style 2.2s pro 1080p clips...")
+    print("Merging all CapCut-style 2.5s pro 1080p clips...")
     subprocess.run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "clips/concat.txt",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
@@ -277,4 +275,3 @@ def build_video():
 
 if __name__ == "__main__":
     build_video()
-
